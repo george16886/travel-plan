@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16324f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>❄️2026冬遊北海道🇯🇵⛄</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="snow" aria-hidden="true"></div>
+    <div class="hero-inner">
+      <div class="hero-top">
+        <span class="status" id="status" title="資料來源"></span>
+        <div class="hero-actions">
+          <button class="icon-btn" id="refreshBtn" title="重新載入試算表" aria-label="重新載入">⟳</button>
+          <button class="icon-btn" id="editBtn" title="編輯模式" aria-label="編輯模式">✏️</button>
+        </div>
+      </div>
+      <h1 id="title">❄️2026冬遊北海道🇯🇵⛄</h1>
+      <p class="subtitle" id="subtitle"></p>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="分頁">
+    <button data-view="plan" class="active"><span>🗓️</span>行程</button>
+    <button data-view="places"><span>🍣</span>美食景點</button>
+    <button data-view="money"><span>💴</span>記帳</button>
+    <button data-view="pack"><span>🧳</span>行李</button>
+    <button data-view="notes"><span>📝</span>備註</button>
+  </nav>
+
+  <div class="edit-bar" id="editBar" hidden>
+    <span>✏️ 編輯模式：修改會自動存回 Google 試算表</span>
+    <span class="save-state" id="saveState"></span>
+    <button id="editDone">完成</button>
+  </div>
+
+  <main id="app" aria-live="polite">
+    <p class="loading">載入行程中…</p>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

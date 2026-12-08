@@ -1,0 +1,10 @@
+{
+  "name": "❄️2026冬遊北海道🇯🇵⛄",
+  "short_name": "北海道行程",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef4fa",
+  "theme_color": "#16324f",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
