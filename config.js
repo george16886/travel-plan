@@ -3,7 +3,7 @@ window.TRIP_CONFIG = {
   // 試算表的 ID（網址 /d/ 和 /edit 中間那段）
   SHEET_ID: '1NC5vkGhVcimTNqPaN_m3jVeIbp5TdrRCTcoCtTzp8lQ',
 
-  // 部署 apps-script/Code.gs 後得到的網址（…/exec）。
+  // 部署 apps-script/WebApi.gs 後得到的網址（…/exec）。
   // 留空時網頁只讀 GitHub Actions 產生的快照，而且不能編輯。
   APPS_SCRIPT_URL: '',
 
