@@ -645,9 +645,18 @@ function dayStops(d, P, placesByName) {
   const night = d.stay;
   const hotelStop = (s, label) => s && { kind: 'hotel', label, name: s.hotel?.v || s.name.v, q: s.addr?.v || s.name.v, link: s.hotel?.l };
   const items = d.items.map((it, i) => ({ kind: 'item', n: i + 1, name: stripDone(it.v), done: isDone(it.v), q: itemQuery(it.v, city, placesByName), link: isMapLink(it.l) ? it.l : placesByName.get(stripDone(it.v))?.name.l }));
-  const start = hotelStop(morning, morning === night ? '住宿' : '早上出發');
-  const end = morning === night ? null : hotelStop(night, '今晚住宿');
+  // 當天有航班：前一晚沒住宿 → 從抵達機場出發；當晚沒住宿 → 終點是出發機場（回程）
+  const fl = d.flights[0];
+  const airportStop = (rf, label) => rf?.v && { kind: 'airport', label, name: rf.v, q: airportQuery(rf.v), link: isMapLink(rf.l) ? rf.l : null };
+  const start = morning ? hotelStop(morning, morning === night ? '住宿' : '早上出發') : airportStop(fl?.arr[2], '抵達機場');
+  const end = night ? (morning === night ? null : hotelStop(night, '今晚住宿')) : airportStop(fl?.dep[2], '出發機場');
   return { start, items, end };
+}
+
+/** 「新千歲 (CTS)」→「CTS Airport」：用機場代碼查最準 */
+function airportQuery(text) {
+  const m = /\(([A-Z]{3})\)/.exec(text || '');
+  return m ? `${m[1]} Airport` : `${text} 空港`;
 }
 
 function directionsUrl(stops) {
@@ -702,9 +711,10 @@ async function drawDayMap(box, missing, stops) {
   pts.forEach((x) => {
     const ll = [x.g.lat, x.g.lng];
     latlngs.push(ll);
-    const html = x.kind === 'hotel' ? '<span>🏠</span>' : `<span>${x.n}</span>`;
-    const icon = L.divIcon({ className: 'pin ' + (x.kind === 'hotel' ? 'pin-hotel' : x.done ? 'pin-done' : 'pin-item'), html, iconSize: [30, 30], iconAnchor: [15, 15] });
-    const pop = h('div', { class: 'pop' }, h('b', null, x.kind === 'hotel' ? `${x.label}：${x.name}` : `${x.n}. ${x.name}`),
+    const html = x.kind === 'hotel' ? '<span>🏠</span>' : x.kind === 'airport' ? '<span>✈️</span>' : `<span>${x.n}</span>`;
+    const cls = { hotel: 'pin-hotel', airport: 'pin-airport' }[x.kind] || (x.done ? 'pin-done' : 'pin-item');
+    const icon = L.divIcon({ className: 'pin ' + cls, html, iconSize: [30, 30], iconAnchor: [15, 15] });
+    const pop = h('div', { class: 'pop' }, h('b', null, x.kind === 'item' ? `${x.n}. ${x.name}` : `${x.label}：${x.name}`),
       h('div', null, h('a', { href: x.link || mapUrl(x.q), target: '_blank', rel: 'noopener' }, '在 Google 地圖開啟')));
     L.marker(ll, { icon }).addTo(map).bindPopup(pop);
   });
@@ -1221,6 +1231,7 @@ function autoRefresh(minMs) {
   if (Date.now() - (load._last || 0) < minMs) return;
   load._last = Date.now();
   load(true, true, true).catch(() => {});
+  loadFx(); // 匯率超過 6 小時才會真的重抓
 }
 const REFRESH_MS = Math.max(1, Number(CFG.REFRESH_MINUTES) || 3) * 60000;
 setInterval(() => autoRefresh(REFRESH_MS), 20000);
