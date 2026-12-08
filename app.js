@@ -1769,6 +1769,7 @@ const helpBtn = () => h('a', { class: 'help-btn', href: 'help.html' }, '📖 使
 
 function renderHeader() {
   const d = state.data;
+  window.applyScene?.(d); // 依旅遊地點和季節換頁首場景
   const title = d.title || CFG.TITLE;
   // 標題裡的 ❄️、⛄ 換成插圖
   document.getElementById('title').replaceChildren(...title.split(/(❄️?|⛄️?)/u).filter(Boolean).map((t) => (/^❄/.test(t) ? ico('snow') : /^⛄/.test(t) ? ico('snowman') : t)));
@@ -1852,9 +1853,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 if (window.ICONS) {
   const TAB_ICONS = { money: 'piggy', plan: 'cal', places: 'onigiri', pack: 'suitcase', notes: 'memo' };
   document.querySelectorAll('#tabs [data-view] .ti').forEach((el) => { el.innerHTML = ICONS[TAB_ICONS[el.parentElement.dataset.view]] || ''; });
-  const sm = document.querySelector('.hero-snowman');
-  if (sm) sm.innerHTML = ICONS.snowman;
 }
+// 頁首場景：先用上次存的資料，載入後 renderHeader 會再依行程更新
+try { window.applyScene?.(JSON.parse(localStorage.getItem(CACHE_KEY) || 'null')); } catch { window.applyScene?.(null); }
 load._last = Date.now();
 load(false);
 loadFx();

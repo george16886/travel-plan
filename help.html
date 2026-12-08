@@ -6,12 +6,13 @@
   <meta name="theme-color" content="#16324f">
   <title>使用說明｜❄️2026冬遊北海道</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="scene.css">
   <style>
     :root { --navy: #16324f; --navy-2: #24527a; --ice: #eef4fa; --ice-2: #dce8f3; --text: #1c2b3a; --muted: #6b7c8f; --accent: #2f80c9; --warm: #e2574c; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
       background: var(--ice); color: var(--text); line-height: 1.7; font-size: 16px; }
-    header { color: #fff; background: linear-gradient(160deg, #0f2740 0%, var(--navy) 45%, var(--navy-2) 100%);
+    header { color: #fff;
       padding: calc(22px + env(safe-area-inset-top, 0px)) 20px 26px; position: relative; overflow: hidden; }
     header .wrap { max-width: 720px; margin: 0 auto; position: relative; padding-right: 64px; }
     header h1 { margin: 0 0 6px; font-size: 1.5rem; line-height: 1.35; }
@@ -51,12 +52,14 @@
   </style>
 </head>
 <body>
-  <header>
+  <header class="scene-bg">
+    <div class="scene-fx" aria-hidden="true"></div>
+    <div class="scene-hills" aria-hidden="true"></div>
     <div class="wrap">
       <h1>❄️ 北海道行程網頁<br>使用說明</h1>
       <p>行程、記帳、美食、行李，全部在一個網頁裡</p>
       <p class="count" id="count" hidden></p>
-      <span class="snowman" data-ico="snowman"></span>
+      <span class="snowman scene-mascot" data-scene-mascot aria-hidden="true"></span>
     </div>
   </header>
 
@@ -226,12 +229,15 @@
     <footer>祝大家玩得開心 ⛄❄️</footer>
   </main>
 
+  <script src="config.js"></script>
   <script src="icons.js"></script>
+  <script src="scene.js"></script>
   <script>
     // 頁首的倒數天數：先用手機裡存的行程資料，再抓網站的快照更新
     (function () {
       var el = document.getElementById('count');
       function show(data) {
+        if (window.applyScene) window.applyScene(data);
         var row = (((data || {}).sheets || {})['行程表'] || {}).rows;
         var days = ((row && row[0]) || []).slice(1).map(function (x) {
           var m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec((x && x.v) || '');
@@ -252,6 +258,7 @@
         el.querySelectorAll('[data-ico]').forEach(function (ic) { ic.innerHTML = (window.ICONS || {})[ic.dataset.ico] || ''; });
         el.hidden = false;
       }
+      if (window.applyScene) window.applyScene(null);
       try { show(JSON.parse(localStorage.getItem('trip-data-v1') || 'null')); } catch (e) {}
       fetch('data/snapshot.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(show).catch(function () {});
     })();

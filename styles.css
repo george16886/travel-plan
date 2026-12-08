@@ -34,7 +34,6 @@ button { cursor: pointer; }
   position: relative;
   overflow: hidden;
   color: #fff;
-  background: linear-gradient(160deg, #0f2740 0%, var(--navy) 45%, var(--navy-2) 100%);
   padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 22px;
 }
 .hero-inner { position: relative; max-width: 1100px; margin: 0 auto; padding-right: 56px; }
@@ -67,30 +66,10 @@ body.editing #editBtn { background: linear-gradient(160deg, #fff8dc, #ffe7a3); b
 .status { font-size: 0.78rem; opacity: 0.85; }
 .status.live { color: #9ff0c9; opacity: 1; }
 
-.snow {
-  position: absolute; inset: 0; pointer-events: none; opacity: 0.55;
-  background-image:
-    radial-gradient(2px 2px at 20px 30px, #fff 50%, transparent 51%),
-    radial-gradient(2px 2px at 90px 80px, #fff 50%, transparent 51%),
-    radial-gradient(3px 3px at 160px 20px, #fff 50%, transparent 51%),
-    radial-gradient(2px 2px at 230px 110px, #fff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 300px 60px, #fff 50%, transparent 51%);
-  background-size: 320px 140px;
-  animation: snow 14s linear infinite;
-}
-.hero-hills {
-  position: absolute; left: -5%; right: -5%; bottom: -1px; height: 26px; pointer-events: none;
-  background:
-    radial-gradient(60% 100% at 20% 100%, rgba(255, 255, 255, 0.16) 60%, transparent 61%),
-    radial-gradient(50% 90% at 75% 100%, rgba(255, 255, 255, 0.12) 60%, transparent 61%);
-}
 .hero-snowman {
-  position: absolute; right: max(18px, calc((100vw - 1100px) / 2 + 18px)); bottom: 4px; width: 50px; height: 50px; pointer-events: none;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25)); animation: wobble 4s ease-in-out infinite; transform-origin: 50% 100%;
+  position: absolute; right: max(18px, calc((100vw - 1100px) / 2 + 18px)); bottom: 4px; width: 50px; height: 50px;
 }
-@keyframes wobble { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
-@keyframes snow { from { background-position: 0 0; } to { background-position: 60px 140px; } }
-@media (prefers-reduced-motion: reduce) { .snow, .hero-snowman, .tabs button.active span, #refreshBtn.spinning svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tabs button.active span, #refreshBtn.spinning svg { animation: none; } }
 
 /* ---------- 分頁列：手機在底部，桌機在上方 ---------- */
 .tabs {

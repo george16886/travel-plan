@@ -89,6 +89,18 @@
       <path d="M16 3v26M4.7 9.5l22.6 13M4.7 22.5l22.6-13"/>
       <path d="M13 5.5l3 2.5 3-2.5M13 26.5l3-2.5 3 2.5M5.5 13l3.6-.8-1-3.6M26.5 19l-3.6.8 1 3.6M5.5 19l3.6.8-1 3.6M26.5 13l-3.6-.8 1-3.6"/></g>
       <circle cx="16" cy="16" r="5.5" fill="#fff" stroke="#7cb8f0" stroke-width="1.6"/>${eyes(14.2, 17.8, 15.6, 0.9)}`),
+    // 季節吉祥物（頁首右下角）：春櫻花、夏刨冰、秋楓葉；冬天是下面的雪人
+    sakura: svg(`<g fill="#ffc4d6" stroke="#ff9fbb" stroke-width=".8">
+      ${[0, 72, 144, 216, 288].map((a) => `<path transform="rotate(${a} 16 16)" d="M16 15.5C12 12 11.5 6.5 14 3.5l2 2 2-2c2.5 3 2 8.5-2 12z"/>`).join('')}</g>
+      <circle cx="16" cy="16" r="5" fill="#ffe08a"/>${eyes(14.3, 17.7, 15.6, 0.9)}${smile(16, 17.3, 1.8)}`),
+    kakigori: svg(`<path d="M16 2.5v4" stroke="#8fd3c7" stroke-width="2" stroke-linecap="round"/><path d="M16 3h5.5l-1.5 2 1.5 2H16z" fill="#ff8f8f"/>
+      <path d="M5.5 18a10.5 10 0 0 1 21 0z" fill="#fff"/>
+      <path d="M8 15a8.5 7 0 0 1 16 0c-2.5 1.6-4 .2-5.5 1.2s-3 .6-5-.4-3.8 1.4-5.5-.8z" fill="#ff8fa3"/>
+      <path d="M5 18h22l-3.2 10.5H8.2z" fill="#bfe4ff"/><path d="M6.4 21.5h19.2" stroke="#9cd0f5" stroke-width="1.2"/>
+      ${eyes(13.3, 18.7, 23.8, 1.1)}${smile(16, 25.7, 2.2)}${blush(11, 21, 25.7, 1.3)}`),
+    momiji: svg(`<path d="M16 27v3.5" stroke="#a8471d" stroke-width="2" stroke-linecap="round"/>
+      <path d="M16 2.5l2.6 6.2 3.6-2.4-.6 5.3 5.6-1.6-2.4 4.8 4.2 1.6-4.6 2.8 1.6 3.4-5.6-.8L18.6 26 16 23.5 13.4 26l-1.8-4.7-5.6.8 1.6-3.4-4.6-2.8 4.2-1.6-2.4-4.8 5.6 1.6-.6-5.3 3.6 2.4z" fill="#f2683c" stroke="#d9502a" stroke-width=".8" stroke-linejoin="round"/>
+      ${eyes(13.6, 18.4, 15.5, 1.1)}${smile(16, 17.6, 2.2)}${blush(11.6, 20.4, 17.6, 1.3, '#ffd0a8')}`),
     // 雪人
     snowman: svg(`<circle cx="16" cy="22.5" r="8" fill="#fff" stroke="#d3dfea" stroke-width="1"/>
       <circle cx="16" cy="11.5" r="6.3" fill="#fff" stroke="#d3dfea" stroke-width="1"/>

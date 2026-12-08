@@ -11,12 +11,13 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
   <link rel="stylesheet" href="styles.css?v=dev">
+  <link rel="stylesheet" href="scene.css?v=dev">
 </head>
 <body>
-  <header class="hero">
-    <div class="snow" aria-hidden="true"></div>
-    <div class="hero-hills" aria-hidden="true"></div>
-    <div class="hero-snowman" aria-hidden="true"></div>
+  <header class="hero scene-bg">
+    <div class="scene-fx" aria-hidden="true"></div>
+    <div class="scene-hills" aria-hidden="true"></div>
+    <div class="hero-snowman scene-mascot" data-scene-mascot aria-hidden="true"></div>
     <div class="hero-inner">
       <div class="hero-top">
         <span class="status" id="status" title="資料來源"></span>
@@ -52,6 +53,7 @@
 
   <script src="config.js?v=dev"></script>
   <script src="icons.js?v=dev"></script>
+  <script src="scene.js?v=dev"></script>
   <script src="app.js?v=dev"></script>
 </body>
 </html>
