@@ -15,6 +15,7 @@
 **A. 複製網站**
 1. 在 GitHub 按 **Fork**，複製這個 repo 到自己的帳號。
 2. 到自己 repo 的 **Settings → Pages**，Source 選 **GitHub Actions**。
+3. 點上方 **Actions** 分頁，按 **I understand my workflows, go ahead and enable them**。Fork 出來的 repo 預設不會跑 Actions，不開的話不會部署，也不會每 30 分鐘更新。
 
 **B. 建立試算表**
 1. 開一份新的空白 Google 試算表 → **擴充功能 → Apps Script**。

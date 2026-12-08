@@ -30,6 +30,7 @@
     .url { text-align: center; font-size: 0.85rem; color: var(--muted); word-break: break-all; }
     .tip { background: #fff8e1; border-radius: 12px; padding: 10px 12px; margin: 10px 0 0; font-size: 0.93rem; }
     .warn { background: #fdeceb; }
+    code { background: var(--ice); border-radius: 6px; padding: 0 5px; font-size: 0.88em; word-break: break-all; }
     .key { display: inline-block; background: var(--ice); border: 1px solid var(--ice-2); border-radius: 8px; padding: 0 7px; font-size: 0.9em; white-space: nowrap; }
     .toc { display: flex; flex-wrap: wrap; gap: 6px; }
     .toc a { background: var(--ice); color: var(--navy); text-decoration: none; border-radius: 999px; padding: 3px 12px; font-size: 0.9rem; }
@@ -62,7 +63,7 @@
       <h2>📖 目錄</h2>
       <nav class="toc">
         <a href="#money">記帳</a><a href="#today">今天卡片</a><a href="#plan">行程</a><a href="#places">美食景點</a>
-        <a href="#pack">行李</a><a href="#notes">備註</a><a href="#edit">修改資料</a><a href="#faq">常見問題</a>
+        <a href="#pack">行李</a><a href="#notes">備註</a><a href="#edit">修改資料</a><a href="#faq">常見問題</a><a href="#own">做自己的旅行網頁</a>
       </nav>
     </section>
 
@@ -154,6 +155,53 @@
       <p>按右上角 ✏️ 進入編輯模式，直接改金額，或按紅色 ✕ 刪掉那筆。</p>
       <h3>天氣怎麼沒顯示？</h3>
       <p>天氣預報只有未來兩週，出發前兩週左右才會出現。</p>
+    </section>
+
+    <section class="card" id="own">
+      <h2><span class="ico" data-ico="snowman"></span>想幫自己的旅行也做一個？</h2>
+      <p>大約 15 分鐘，不用寫程式，只要有 <b>Google 帳號</b> 和 <b>GitHub 帳號</b>（免費），建議用電腦操作。</p>
+
+      <h3>1. 複製網站</h3>
+      <ol>
+        <li>打開 <a href="https://github.com/george16886/travel-plan">這個網站的 GitHub 頁面</a>，按右上 <span class="key">Fork</span> → <span class="key">Create fork</span></li>
+        <li>到你自己那份的 <span class="key">Settings</span> → <span class="key">Pages</span>，Source 選 <span class="key">GitHub Actions</span></li>
+        <li>再點上方 <span class="key">Actions</span> 分頁，按綠色的 <span class="key">I understand my workflows, go ahead and enable them</span>（Fork 出來的預設是關的，不開就不會自動部署）</li>
+      </ol>
+
+      <h3>2. 用範本建立試算表</h3>
+      <ol>
+        <li>開一份<b>新的空白</b> Google 試算表，選 <span class="key">擴充功能</span> → <span class="key">Apps Script</span></li>
+        <li>把 GitHub 裡 <code>apps-script/WebApi.gs</code> 的內容整份複製貼上（取代原本的內容）</li>
+        <li>往下找到 <code>TEMPLATE</code>，改成你的旅行：名稱、出發日、天數、成員名字、城市</li>
+        <li>按 <span class="key">儲存</span>，上方函式選單選 <span class="key">setupTemplate</span> → <span class="key">執行</span></li>
+        <li>第一次會要求授權：選你的帳號 → <span class="key">進階</span> → <span class="key">前往（不安全）</span> → <span class="key">允許</span>（這是你自己的程式，沒關係）</li>
+        <li>下方執行記錄出現「✅ 範本建好了」就完成了，回試算表會看到 7 個分頁和範例資料</li>
+      </ol>
+      <p class="tip">💡 只能在空白試算表執行；已經有資料的試算表會自動停下來，不會被蓋掉。範例資料上面寫著「範例」，看懂格式後直接改掉就好。</p>
+
+      <h3>3. 打開編輯功能</h3>
+      <ol>
+        <li>Apps Script 左邊 <span class="key">⚙️ 專案設定</span> → 最下面 <span class="key">新增指令碼屬性</span>：屬性填 <code>EDIT_TOKEN</code>，值填你想的編輯密碼</li>
+        <li>右上 <span class="key">部署</span> → <span class="key">新增部署作業</span> → 齒輪選 <span class="key">網頁應用程式</span>；執行身分選「我」，存取權選「所有人」→ <span class="key">部署</span></li>
+        <li>複製最後出現的網址（結尾是 <code>/exec</code>）</li>
+        <li>回試算表右上 <span class="key">共用</span> → 一般存取權改成「知道連結的任何人」可以<b>檢視</b></li>
+      </ol>
+
+      <h3>4. 填設定，完成！</h3>
+      <ol>
+        <li>在 GitHub 你那份打開 <code>config.js</code>，按 ✏️ 編輯</li>
+        <li>改四個地方：
+          <ul>
+            <li><code>SHEET_ID</code>：試算表網址 <code>/d/</code> 和 <code>/edit</code> 中間那一長串</li>
+            <li><code>APPS_SCRIPT_URL</code>：剛剛複製的 <code>/exec</code> 網址</li>
+            <li><code>TITLE</code>：旅行名稱</li>
+            <li><code>PLACES</code>：要去的城市和座標，例如 <code>東京: [35.68, 139.76]</code>（座標可以在 Google 地圖對地點按右鍵複製）</li>
+          </ul>
+        </li>
+        <li>按 <span class="key">Commit changes</span> 存檔，等 1～2 分鐘</li>
+        <li>網站就在 <code>https://你的帳號.github.io/travel-plan/</code> 🎉</li>
+      </ol>
+      <p class="tip">🌏 不是去日本也能用，只是「給司機看」是日文，地址查詢也以日本為主；需要的話請懂程式的朋友改一下 <code>WebApi.gs</code> 和 <code>app.js</code>。更詳細的說明在 GitHub 的 README。</p>
     </section>
 
     <footer>祝大家玩得開心 ⛄❄️</footer>
