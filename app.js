@@ -23,6 +23,9 @@ const state = {
 
 /* ---------- 小工具 ---------- */
 
+/** 可愛插圖圖示（icons.js） */
+const ico = (n) => h('span', { class: 'ico ico-' + n, html: (window.ICONS || {})[n] || '' });
+
 function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
   if (attrs) {
@@ -612,7 +615,7 @@ function converterCard() {
   const out = h('b', { class: 'conv-out' }, 'NT$ 0');
   const upd = () => { out.textContent = 'NT$ ' + fmtMoney(num(jpy.value) * fx.rate); };
   jpy.addEventListener('input', upd);
-  return h('section', { class: 'card converter' }, h('h2', null, '💱 日圓換算'),
+  return h('section', { class: 'card converter' }, h('h2', null, ico('coin'), '日圓換算'),
     h('div', { class: 'conv-row' }, jpy, h('span', { class: 'muted' }, '≈'), out), rateLine());
 }
 
@@ -722,7 +725,7 @@ function overviewMapCard(P) {
   state.afterRender.push(() => drawOverviewMap(box, missing, routes));
   const goDay = (d) => { state.day = d.c; render(); window.scrollTo({ top: 0 }); };
   return h('section', { class: 'card' },
-    h('h2', null, '🗺️ 全部行程地圖'),
+    h('h2', null, ico('map'), '全部行程地圖'),
     box, missing,
     h('div', { class: 'legend' }, routes.map(({ d, i, color }) =>
       h('button', { class: 'legend-item', onclick: () => goDay(d) },
@@ -786,7 +789,7 @@ function dayMapCard(d, P, placesByName) {
   const dir = directionsUrl(stops);
   state.afterRender.push(() => drawDayMap(box, missing, stops));
   return h('section', { class: 'card' },
-    h('h2', null, '🗺️ 今日地圖'),
+    h('h2', null, ico('map'), '今日地圖'),
     box, missing,
     h('div', { class: 'map-actions' },
       dir ? h('a', { class: 'btn primary-btn', href: dir, target: '_blank', rel: 'noopener' }, '🧭 Google 地圖看整條路線') : null,
@@ -865,10 +868,10 @@ function sunFor(d) {
   return p ? sunTimes(d.date, p[1][0], p[1][1]) : null;
 }
 const sunChip = (cls, icon, label, val) => h('span', { class: `sun-chip ${cls}` },
-  h('span', { class: 'sun-ic' }, icon), h('span', { class: 'sun-tx' }, h('small', null, label), h('b', null, val)));
+  h('span', { class: 'sun-ic' }, ico(icon)), h('span', { class: 'sun-tx' }, h('small', null, label), h('b', null, val)));
 function sunChips(s, extra) {
   return s ? h('div', { class: 'sun-chips' },
-    sunChip('rise', '🌅', '日出', s.rise), sunChip('set', '🌇', '日落', s.set), sunChip('len', '☀️', '白天', s.day), extra || null) : null;
+    sunChip('rise', 'sunrise', '日出', s.rise), sunChip('set', 'sunset', '日落', s.set), sunChip('len', 'sun', '白天', s.day), extra || null) : null;
 }
 
 /* ---------- 我是誰（存在這支手機上） ---------- */
@@ -955,7 +958,7 @@ function todayCard() {
     const left = Math.round((first.date - today) / 864e5);
     if (left <= 0) return null; // 旅程結束
     return h('section', { class: 'card today pre' },
-      h('div', { class: 'today-head' }, h('b', null, `✈️ 倒數 ${left} 天`),
+      h('div', { class: 'today-head' }, h('b', null, ico('plane'), `倒數 ${left} 天`),
         h('span', { class: 'muted' }, `${md(first.date)}（${WEEK[first.date.getDay()]}）出發`)),
       h('button', { class: 'link', onclick: () => goDay(first.c) }, '看第一天行程 →'));
   }
@@ -973,19 +976,19 @@ function todayCard() {
   const dir = (q) => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q);
   return h('section', { class: 'card today' },
     h('div', { class: 'today-head' },
-      h('div', null, h('b', null, `今天 ${md(d.date)}（${WEEK[d.date.getDay()]}）Day ${idx + 1}`),
+      h('div', null, h('b', null, ico('cal'), `今天 ${md(d.date)}（${WEEK[d.date.getDay()]}）Day ${idx + 1}`),
         h('div', { class: 'muted' }, [d.theme?.v ? themeIcon(d.theme.v) + ' ' + d.theme.v : '', d.region?.v ? shortRegion(d.region.v) : ''].filter(Boolean).join('・'))),
       w ? h('div', { class: 'today-w' }, h('span', null, WMO[w.code] || '🌡️'), h('b', null, `${Math.round(w.min)}°/${Math.round(w.max)}°`)) : null),
-    sunChips(sun, w?.snow ? sunChip('snow', '❄️', '降雪', `${w.snow} cm`) : null),
+    sunChips(sun, w?.snow ? sunChip('snow', 'snow', '降雪', `${w.snow} cm`) : null),
     next ? h('div', { class: 'today-next' },
-      h('small', { class: 'muted' }, `下一站（還有 ${todo.length} 個）`),
+      h('small', { class: 'muted' }, ico('pin'), `下一站（還有 ${todo.length} 個）`),
       h('div', { class: 'today-row' }, h('b', null, nextTarget.name),
         h('a', { class: 'btn primary-btn', href: dir(nextTarget.q), target: '_blank', rel: 'noopener' }, '🧭 導航'), driverBtn(nextTarget))) :
       d.items.length ? h('p', { class: 'today-next' }, '🎉 今天的行程都完成了') : null,
     d.items.length ? h('ul', { class: 'today-items' }, d.items.map((it) => h('li', { class: isDone(it.v) ? 'done' : null },
       h('label', null, h('input', { type: 'checkbox', checked: isDone(it.v), onchange: () => toggleDone(it) }), stripDone(it.v))))) : null,
     night ? h('div', { class: 'today-row today-stay' },
-      h('div', null, h('small', { class: 'muted' }, '今晚住宿'), h('div', null, h('b', null, night.hotel?.v || night.name.v))),
+      h('div', null, h('small', { class: 'muted' }, '今晚住宿'), h('div', null, h('b', null, ico('house'), night.hotel?.v || night.name.v))),
       h('a', { class: 'btn', href: dir(nightT.q), target: '_blank', rel: 'noopener' }, '🏠 回住宿'), driverBtn(nightT)) : null,
     h('button', { class: 'link', onclick: () => goDay(d.c) }, '看今天完整行程 →'));
 }
@@ -1029,11 +1032,11 @@ function renderOverview(P) {
   const out = h('div', { class: 'overview' });
   out.append(overviewMapCard(P));
   if (flights.length || state.edit) out.append(h('section', { class: 'card' },
-    h('h2', null, '✈️ 航班'),
+    h('h2', null, ico('plane'), '航班'),
     flights.map((f) => flightCard(f, days)),
     state.edit ? addFlightButton(days) : null));
   if (stays.length) out.append(h('section', { class: 'card' },
-    h('h2', null, '🏠 住宿'),
+    h('h2', null, ico('house'), '住宿'),
     stays.map((s) => {
       const from = days.find((d) => d.c === s.s), to = days.find((d) => d.c === s.e);
       const nights = s.e - s.s + 1;
@@ -1043,7 +1046,7 @@ function renderOverview(P) {
         mapBtn(s.addr?.v || s.name.v, s.hotel?.l));
     })));
   out.append(h('section', { class: 'card' },
-    h('h2', null, '🗓️ 每日行程'),
+    h('h2', null, ico('cal'), '每日行程'),
     h('ol', { class: 'timeline' }, days.map((d, i) => {
       const w = weatherFor(d);
       return h('li', { onclick: () => { state.day = d.c; render(); window.scrollTo({ top: 0 }); } },
@@ -1098,11 +1101,11 @@ function renderDay(d, idx, P) {
       h('div', null, h('small', { class: 'muted' }, '主題'), field(d.theme, { placeholder: '例如：滑雪day', cls: 'theme', empty: h('span', { class: 'muted' }, '—') })),
       h('div', null, h('small', { class: 'muted' }, '區域'), field(d.region, { placeholder: '例如：北海道札幌市', empty: h('span', { class: 'muted' }, '—') }))));
 
-  const flights = d.flights.length ? h('section', { class: 'card' }, h('h2', null, '✈️ 航班'), d.flights.map((f) => flightCard(f, P.days))) : null;
+  const flights = d.flights.length ? h('section', { class: 'card' }, h('h2', null, ico('plane'), '航班'), d.flights.map((f) => flightCard(f, P.days))) : null;
 
   const s = d.stay;
   const stay = h('section', { class: 'card' },
-    h('h2', null, '🏠 今晚住宿'),
+    h('h2', null, ico('house'), '今晚住宿'),
     d.checkout && d.checkout !== s ? h('p', { class: 'checkout' }, '🧳 今天退房：', field(d.checkout.hotel?.v ? d.checkout.hotel : d.checkout.name)) : null,
     s ? h('div', { class: 'stay' },
       s.s !== d.c && !state.edit ? h('small', { class: 'muted' }, `續住第 ${d.c - s.s + 1} 晚`) : null,
@@ -1117,14 +1120,14 @@ function renderDay(d, idx, P) {
 
   const groundFilled = d.ground.some((g) => g.v) || d.groundPrice?.v;
   const ground = groundFilled || state.edit ? h('section', { class: 'card' },
-    h('h2', null, '🚆 交通'),
+    h('h2', null, ico('train'), '交通'),
     h('ul', { class: 'plain' }, d.ground.map((g) => (g.v || state.edit) ? h('li', null, field(g, { placeholder: '例如：JR 快速 エアポート 新千歲→小樽' })) : null)),
     (d.groundPrice?.v || state.edit) ? h('p', { class: 'muted' }, '交通費 NT$ ', field(d.groundPrice, { numeric: true, noLink: true })) : null) : null;
 
   const placesByName = new Map(parsePlaces().list.map((p) => [p.name.v, p]));
   const doneCount = d.items.filter((x) => isDone(x.v)).length;
   const items = h('section', { class: 'card' },
-    h('h2', null, '📍 今日計畫', d.items.length ? h('small', { class: 'muted' }, `  ${doneCount} / ${d.items.length} 完成`) : null),
+    h('h2', null, ico('pin'), '今日計畫', d.items.length ? h('small', { class: 'muted' }, `  ${doneCount} / ${d.items.length} 完成`) : null),
     d.items.length ? h('ul', { class: 'items' }, d.items.map((it, i) => {
       const done = isDone(it.v);
       const text = { ...it, v: stripDone(it.v), prefix: done ? '✅ ' : '' };
@@ -1169,7 +1172,7 @@ function nearbyCard(d, P) {
   if (!list.length) return null;
   const canAdd = P.rPlan >= 0 && !state.edit;
   return h('section', { class: 'card nearby' },
-    h('h2', null, '🍣 附近的美食景點', h('small', { class: 'muted' }, `  ${shortRegion(d.region.v)}`)),
+    h('h2', null, ico('onigiri'), '附近的美食景點', h('small', { class: 'muted' }, `  ${shortRegion(d.region.v)}`)),
     h('ul', { class: 'nearby-list' }, list.map((p) => h('li', null,
       h('span', { class: 'pill ' + (p.sheet === '吃' ? 'food' : 'spot') }, p.cat || p.sheet),
       h('div', { class: 'nearby-main' }, field(p.name), p.local?.v ? h('small', { class: 'muted' }, p.local.v) : null),
@@ -1214,7 +1217,7 @@ function placesMapCard(shown, P, sel) {
   const missing = h('div', { class: 'map-missing muted' });
   state.afterRender.push(() => updatePlacesMap(shown, P, missing, sel));
   return h('section', { class: 'card', id: 'placesMapCard' },
-    h('h2', null, '🗺️ 地圖', h('small', { class: 'muted' }, `  ${shown.length} 個地點・🍜 吃 📍 景點 🏠 住宿`)),
+    h('h2', null, ico('map'), '地圖', h('small', { class: 'muted' }, `  ${shown.length} 個地點・🍜 吃 📍 景點 🏠 住宿`)),
     PM.el, missing);
 }
 
@@ -1307,7 +1310,7 @@ function renderPlaces() {
         days.map((d) => dayChip(d.c, `${md(d.date)} ${WEEK[d.date.getDay()]}`, d.region?.v ? h('small', null, ' ' + shortRegion(d.region.v)) : null))),
       sel ? h('label', { class: 'only-planned' }, h('input', { type: 'checkbox', checked: F.onlyPlanned, onchange: (e) => { F.onlyPlanned = e.target.checked; render(); } }),
         ` 只看已排入 ${md(sel.date)} 行程的`) : null,
-      h('div', { class: 'tags' }, chip('kind', 'all', '全部'), chip('kind', '吃', '🍜 吃'), chip('kind', '景點', '🏔️ 景點'), cats.map((c) => chip('kind', c, c))),
+      h('div', { class: 'tags' }, chip('kind', 'all', '全部'), chip('kind', '吃', [ico('onigiri'), '吃']), chip('kind', '景點', [ico('mountain'), '景點']), cats.map((c) => chip('kind', c, c))),
       regions.length > 1 ? h('div', { class: 'tags' }, chip('region', 'all', '所有地區'), regions.map((r) => chip('region', r, r))) : null),
     placesMapCard(shown, P, sel),
     shown.length ? h('div', { class: 'place-grid' }, shown.map((p) => h('article', { class: 'card place' },
@@ -1418,6 +1421,7 @@ function renderMoney() {
     `${names[me]}：已付 NT$${fmtMoney(M.paid[me])}・應付 NT$${fmtMoney(M.owed[me])}・`,
     h('b', null, Math.abs(bal[me]) < 1 ? '剛好打平' : bal[me] > 0 ? `要收 NT$${fmtMoney(bal[me])}` : `要付 NT$${fmtMoney(-bal[me])}`)) : null;
   const summary = h('section', { class: 'card money-summary' },
+    h('h2', null, ico('piggy'), '記帳結算'),
     h('div', { class: 'summary-top' }, meSelect(names),
       h('button', { class: 'btn', onclick: () => shareSettlement(M, bal, plan) }, '📤 分享結算')),
     myLine,
@@ -1458,7 +1462,7 @@ function renderMoney() {
   const bySec = M.sections.length ? M.sections : [{ name: '', r: M.start - 1, end: null }];
   const fab = h('button', { class: 'fab', onclick: () => openExpense(true), 'aria-label': '新增記帳' }, '＋ 記一筆');
   const hint = state.edit && mode === 'date' ? h('p', { class: 'muted edit-hint' }, '💡 切到「🏷️ 依分類」可以改分類名稱') : null;
-  return [todayCard(), summary, converterCard(), h('div', { class: 'list-head' }, h('b', null, '支出明細'), toggle), hint, ...lists, fab,
+  return [todayCard(), summary, converterCard(), h('div', { class: 'list-head' }, h('b', null, ico('coin'), '支出明細'), toggle), hint, ...lists, fab,
     state.expenseOpen ? expenseSheet(addExpenseForm(M, bySec)) : null];
 }
 
@@ -1685,7 +1689,7 @@ function renderPack() {
   const nextEmpty = (row, skip) => { let c = 1; while (row[c] || c === skip) c++; return c; };
   return [
     h('section', { class: 'card' },
-      h('div', { class: 'progress-head' }, h('b', null, `已打包 ${done} / ${all.length}`),
+      h('div', { class: 'progress-head' }, h('b', null, ico('bag'), `已打包 ${done} / ${all.length}`),
         done ? h('button', { class: 'link', onclick: () => { localStorage.removeItem(PACK_KEY); render(); } }, '全部重置') : null),
       h('div', { class: 'progress' }, h('div', { style: `width:${all.length ? (done / all.length) * 100 : 0}%` })),
       h('small', { class: 'muted' }, '勾選只存在這支手機上，不會改到試算表。')),
@@ -1730,13 +1734,13 @@ function renderNotes() {
   const phrases = sheet('日常用語').rows;
   const ph = phrases.slice(1).filter((r) => r?.some(Boolean));
   return [
-    h('section', { class: 'card' }, h('h2', null, '📝 備註'),
+    h('section', { class: 'card' }, h('h2', null, ico('memo'), '備註'),
       notes.length ? h('ul', { class: 'notes' }, notes.map((n) => h('li', null, n.cells.map((x) => {
         if (!state.edit && /^https?:\/\//.test(x.v)) return h('a', { href: x.l || x.v, target: '_blank', rel: 'noopener', class: 'f' }, '🔗 ' + shortUrl(x.v));
         return field(x, { multiline: true });
       })))) : emptyHint('沒有備註'),
       state.edit ? addItemForm((v, l) => queueOps([{ op: 'append', sheet: S, col: 1, startRow: 1, v: l && !v ? l : v, l }], { now: true, reload: true }), '新增備註') : null),
-    h('section', { class: 'card' }, h('h2', null, '🗣️ 日常用語'),
+    h('section', { class: 'card' }, h('h2', null, ico('chat'), '日常用語'),
       ph.length ? h('table', { class: 'phrases' }, h('tbody', null, ph.map((row, i) => h('tr', null, [0, 1, 2].map((c) => h('td', null, field(ref('日常用語', i + 1, c), { noLink: true }))))))) : emptyHint('試算表的「日常用語」分頁還是空的。'),
       state.edit ? addPhraseForm() : null),
   ];
@@ -1758,7 +1762,8 @@ function addPhraseForm() {
 function renderHeader() {
   const d = state.data;
   const title = d.title || CFG.TITLE;
-  document.getElementById('title').textContent = title;
+  // 標題裡的 ❄️、⛄ 換成插圖
+  document.getElementById('title').replaceChildren(...title.split(/(❄️?|⛄️?)/u).filter(Boolean).map((t) => (/^❄/.test(t) ? ico('snow') : /^⛄/.test(t) ? ico('snowman') : t)));
   document.title = title;
   const { days } = parsePlan();
   const sub = document.getElementById('subtitle');
@@ -1768,7 +1773,7 @@ function renderHeader() {
     const left = Math.round((first - today) / 864e5);
     const n = Math.round((today - first) / 864e5) + 1;
     const badge = left > 0 ? `倒數 ${left} 天` : n <= days.length ? `旅途第 ${n} 天` : '旅程結束，下次見 👋';
-    sub.replaceChildren(`${first.getFullYear()}/${md(first)} – ${md(last)}・${days.length} 天`, h('span', { class: 'badge' }, badge));
+    sub.replaceChildren(ico('cal'), `${first.getFullYear()}/${md(first)} – ${md(last)}・${days.length} 天`, h('span', { class: 'badge' }, left > 0 ? ico('plane') : null, badge));
   }
   const st = document.getElementById('status');
   const t = new Date(d.updated);
@@ -1826,6 +1831,13 @@ setInterval(() => autoRefresh(REFRESH_MS), 20000);
 document.addEventListener('visibilitychange', () => autoRefresh(60000));
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// 分頁列和頁首的插圖
+if (window.ICONS) {
+  const TAB_ICONS = { money: 'piggy', plan: 'cal', places: 'onigiri', pack: 'bag', notes: 'memo' };
+  document.querySelectorAll('#tabs [data-view] .ti').forEach((el) => { el.innerHTML = ICONS[TAB_ICONS[el.parentElement.dataset.view]] || ''; });
+  const sm = document.querySelector('.hero-snowman');
+  if (sm) sm.innerHTML = ICONS.snowman;
+}
 load._last = Date.now();
 load(false);
 loadFx();
