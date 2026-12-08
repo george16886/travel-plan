@@ -700,6 +700,77 @@ function directionsUrl(stops) {
   return u.toString();
 }
 
+/* ---------- 總覽地圖：所有天的路線，一天一個顏色 ---------- */
+
+const DAY_COLORS = ['#2f80c9', '#e2574c', '#1f9d6b', '#e8930c', '#8e6cc9', '#d6539a', '#159aa8', '#9c6b3f', '#4f63d8', '#6c7a89'];
+const dayColor = (i) => DAY_COLORS[i % DAY_COLORS.length];
+
+function overviewMapCard(P) {
+  const placesByName = new Map(parsePlaces().list.map((p) => [p.name.v, p]));
+  const routes = P.days.map((d, i) => ({ d, i, color: dayColor(i), stops: dayStops(d, P, placesByName) }))
+    .filter((x) => x.stops.items.length || x.stops.start || x.stops.end);
+  if (!routes.length) return null;
+  const box = h('div', { class: 'day-map overview-map' }, h('p', { class: 'muted map-msg' }, '地圖載入中…'));
+  const missing = h('div', { class: 'map-missing muted' });
+  state.afterRender.push(() => drawOverviewMap(box, missing, routes));
+  const goDay = (d) => { state.day = d.c; render(); window.scrollTo({ top: 0 }); };
+  return h('section', { class: 'card' },
+    h('h2', null, '🗺️ 全部行程地圖'),
+    box, missing,
+    h('div', { class: 'legend' }, routes.map(({ d, i, color }) =>
+      h('button', { class: 'legend-item', onclick: () => goDay(d) },
+        h('span', { class: 'dot', style: `background:${color}` }), `${md(d.date)} D${i + 1}`))));
+}
+
+async function drawOverviewMap(box, missing, routes) {
+  const all = routes.flatMap((r) => [r.stops.start, ...r.stops.items, r.stops.end].filter(Boolean));
+  try {
+    await Promise.all([loadLeaflet(), geocodeAll(all.map((x) => x.q))]);
+  } catch (e) {
+    box.replaceChildren(h('p', { class: 'muted map-msg' }, '地圖載入失敗：' + e.message));
+    return;
+  }
+  if (!box.isConnected) return;
+  if (state.geoOutdated) { box.replaceChildren(h('p', { class: 'muted map-msg' }, '要先更新 Apps Script 才能顯示地圖')); return; }
+  const miss = [...new Set(all.filter((x) => x.kind === 'item' && !geoCache[x.q]).map((x) => x.name))];
+  missing.replaceChildren(...(miss.length ? [h('small', null, '📍 找不到位置：' + miss.join('、'))] : []));
+  const pts = all.filter((x) => geoCache[x.q]);
+  if (!pts.length) { box.replaceChildren(h('p', { class: 'muted map-msg' }, '行程裡的地點都找不到位置')); return; }
+  box.replaceChildren();
+  const map = L.map(box, { scrollWheelZoom: false });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  const bounds = [];
+  const placed = new Set(); // 住宿、機場每個地方只放一次
+  routes.forEach(({ d, i, color, stops }) => {
+    const line = [];
+    [stops.start, ...stops.items, stops.end].filter(Boolean).forEach((x) => {
+      const g = geoCache[x.q];
+      if (!g) return;
+      const ll = [g.lat, g.lng];
+      line.push(ll);
+      bounds.push(ll);
+      if (x.kind !== 'item') {
+        if (placed.has(x.q)) return;
+        placed.add(x.q);
+      }
+      const isItem = x.kind === 'item';
+      // 行程點用當天的顏色（已打勾的變灰）；住宿、機場沿用固定樣式
+      const icon = isItem
+        ? L.divIcon({ className: 'pin-plain', html: `<span class="pin-dot" style="background:${x.done ? '#9aa8b5' : color}">${i + 1}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] })
+        : L.divIcon({ className: 'pin ' + (x.kind === 'airport' ? 'pin-airport' : 'pin-hotel'), html: `<span>${x.kind === 'airport' ? '✈️' : '🏠'}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+      const m = L.marker(ll, { icon, zIndexOffset: isItem ? 100 : 0 }).addTo(map);
+      m.bindPopup(h('div', { class: 'pop' },
+        h('b', null, isItem ? `${md(d.date)} D${i + 1}・${x.name}` : `${x.label === '抵達機場' || x.label === '出發機場' ? '' : '住宿：'}${x.name}`),
+        h('div', { class: 'pop-links' },
+          h('a', { href: x.link || mapUrl(x.q), target: '_blank', rel: 'noopener' }, 'Google 地圖'),
+          isItem ? h('a', { href: '#plan', onclick: (e) => { e.preventDefault(); state.day = d.c; render(); window.scrollTo({ top: 0 }); } }, `看 ${md(d.date)} 行程 →`) : null)));
+    });
+    if (line.length > 1) L.polyline(line, { color, weight: 3, opacity: 0.75, dashArray: '6 6' }).addTo(map);
+  });
+  if (bounds.length === 1) map.setView(bounds[0], 13);
+  else map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+}
+
 function dayMapCard(d, P, placesByName) {
   const stops = dayStops(d, P, placesByName);
   if (!stops.items.length && !stops.start && !stops.end) return null;
@@ -799,6 +870,7 @@ function renderPlan() {
 function renderOverview(P) {
   const { days, flights, stays } = P;
   const out = h('div', { class: 'overview' });
+  out.append(overviewMapCard(P));
   if (flights.length || state.edit) out.append(h('section', { class: 'card' },
     h('h2', null, '✈️ 航班'),
     flights.map((f) => flightCard(f, days)),

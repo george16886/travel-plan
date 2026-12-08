@@ -404,3 +404,23 @@ button.btn { border: 0; cursor: pointer; }
 .day-pick-btn.near { border-color: #b9d3f0; background: #f6faff; }
 .day-pick-btn.done { opacity: 0.6; cursor: default; }
 .day-pick-btn:not(:disabled):hover { border-color: var(--accent); }
+.overview-map { height: 380px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.legend-item { border: 1px solid var(--ice-2); background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 6px; }
+.legend-item:hover { border-color: var(--accent); }
+.legend-item .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+/* Leaflet 的 CSS 比這份晚載入，.leaflet-div-icon 的白底會蓋掉標記顏色，所以這裡加高優先順序 */
+.leaflet-div-icon.pin { border: 2px solid #fff; }
+.leaflet-div-icon.pin-item { background: var(--accent); }
+.leaflet-div-icon.pin-done { background: #9aa8b5; }
+.leaflet-div-icon.pin-hotel { background: var(--warm); }
+.leaflet-div-icon.pin-airport { background: var(--navy); }
+.leaflet-div-icon.pin-food { background: var(--warm); }
+.leaflet-div-icon.pin-spot { background: var(--good); }
+.leaflet-div-icon.pin-plain { background: none; border: 0; }
+.pin-dot {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  color: #fff; font-weight: 700; font-size: 13px; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+}
