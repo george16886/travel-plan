@@ -1765,6 +1765,8 @@ function addPhraseForm() {
 
 /* ---------- 版面 ---------- */
 
+const helpBtn = () => h('a', { class: 'help-btn', href: 'help.html' }, '📖 使用說明');
+
 function renderHeader() {
   const d = state.data;
   const title = d.title || CFG.TITLE;
@@ -1779,8 +1781,10 @@ function renderHeader() {
     const left = Math.round((first - today) / 864e5);
     const n = Math.round((today - first) / 864e5) + 1;
     const badge = left > 0 ? `倒數 ${left} 天` : n <= days.length ? `旅途第 ${n} 天` : '旅程結束，下次見 👋';
-    sub.replaceChildren(ico('cal'), `${first.getFullYear()}/${md(first)} – ${md(last)}・${days.length} 天`, h('span', { class: 'badge' }, left > 0 ? ico('plane') : null, badge));
-  }
+    // 日期一行；倒數和使用說明按鈕一起放在下一行
+    sub.replaceChildren(h('span', null, ico('cal'), `${first.getFullYear()}/${md(first)} – ${md(last)}・${days.length} 天`),
+      h('span', { class: 'sub-row' }, h('span', { class: 'badge' }, left > 0 ? ico('plane') : null, badge), helpBtn()));
+  } else sub.replaceChildren(helpBtn());
   const st = document.getElementById('status');
   const t = new Date(d.updated);
   const when = isNaN(t) ? '' : `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
