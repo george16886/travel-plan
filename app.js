@@ -422,21 +422,29 @@ async function flush() {
         localStorage.removeItem(TOKEN_KEY);
         setEdit(false);
       }
-      throw new Error(j.error || '儲存失敗');
+      const err = new Error(j.error || '儲存失敗');
+      err.rejected = true; // 伺服器拒絕：重送也沒用
+      throw err;
     }
+    const conflicts = j.conflicts || [];
     const errs = (j.results || []).filter((x) => !x.ok && !x.conflict);
-    if (j.conflicts?.length) toast(`有 ${j.conflicts.length} 格已被別人改過，已改成試算表上的最新內容`, 4000);
+    if (conflicts.length) toast(`有 ${conflicts.length} 格已被別人改過，已改成試算表上的最新內容`, 4000);
     else if (errs.length) toast(errs[0].error, 4000);
     setSaveState('✓ 已儲存');
     delete j.ok; delete j.results; delete j.conflicts;
     state.data = mergeLinks(j, state.snapshot);
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(j)); } catch {}
-    if (reload || j.conflicts?.length || errs.length) safeRender();
+    if (reload || conflicts.length || errs.length) safeRender();
   } catch (e) {
     setSaveState('⚠ 儲存失敗');
     toast('儲存失敗：' + e.message, 5000);
-    // 網路問題時把操作放回佇列，下次再送
-    if (!/密碼/.test(e.message)) { queue.ops.unshift(...ops); }
+    if (e.rejected) {
+      // 被拒絕的修改不重送，重新載入試算表，把畫面改回真正的內容
+      load(true, true).catch(() => {});
+    } else {
+      // 網路問題：放回佇列，稍後再送
+      queue.ops.unshift(...ops);
+    }
   } finally {
     queue.busy = false;
     if (queue.ops.length) queue.timer = setTimeout(flush, 3000);
@@ -450,23 +458,40 @@ function saveCell(rf, v, l) {
   v = v.trim();
   const link = l === undefined ? rf.l : l;
   if (v === rf.v && link === rf.l) return;
-  const op = { op: 'set', sheet: rf.sheet, row: rf.r + 1, col: rf.c + 1, v, old: rf.v };
+  const pre = rf.prefix || '';
+  const full = v ? pre + v : '';
+  const op = { op: 'set', sheet: rf.sheet, row: rf.r + 1, col: rf.c + 1, v: full, old: pre + rf.v };
   if (link && v) op.l = link;
-  setLocal(rf.sheet, rf.r, rf.c, v, link || undefined);
+  setLocal(rf.sheet, rf.r, rf.c, full, link || undefined);
   rf.v = v; rf.l = link;
   queueOps([op]);
 }
 
-function setEdit(on) {
-  if (on && !canEdit()) {
-    toast('還沒設定 Apps Script 網址，請依 README 部署後再編輯', 4500);
-    return;
-  }
-  if (on && !localStorage.getItem(TOKEN_KEY)) {
+/* 行程打勾：在試算表那一格的文字前面加上「✅ 」，所有人都看得到 */
+const DONE_RE = /^✅\s*/;
+const isDone = (v) => DONE_RE.test(v || '');
+const stripDone = (v) => (v || '').replace(DONE_RE, '');
+
+function ensureToken() {
+  if (!canEdit()) { toast('還沒設定 Apps Script 網址，請依 README 部署後再編輯', 4500); return false; }
+  if (!localStorage.getItem(TOKEN_KEY)) {
     const t = prompt('請輸入編輯密碼（Apps Script 指令碼屬性裡的 EDIT_TOKEN）');
-    if (!t) return;
+    if (!t) return false;
     localStorage.setItem(TOKEN_KEY, t.trim());
   }
+  return true;
+}
+
+function toggleDone(it) {
+  if (!ensureToken()) return render();
+  const v = isDone(it.v) ? stripDone(it.v) : '✅ ' + it.v;
+  queueOps([{ op: 'set', sheet: it.sheet, row: it.r + 1, col: it.c + 1, v, old: it.v, ...(it.l ? { l: it.l } : {}) }], { now: true });
+  setLocal(it.sheet, it.r, it.c, v);
+  render();
+}
+
+function setEdit(on) {
+  if (on && !ensureToken()) return;
   state.edit = on;
   document.body.classList.toggle('editing', on);
   document.getElementById('editBar').hidden = !on;
@@ -570,7 +595,9 @@ function renderOverview(P) {
         h('div', { class: 'tl-date' }, h('b', null, md(d.date)), h('small', null, `D${i + 1}・${WEEK[d.date.getDay()]}`)),
         h('div', { class: 'tl-body' },
           h('div', { class: 'tl-title' }, d.theme?.v ? h('span', { class: 'theme' }, themeIcon(d.theme.v) + ' ' + d.theme.v) : null, d.region?.v || h('span', { class: 'muted' }, '未定')),
-          d.items.length ? h('div', { class: 'muted tl-items' }, d.items.map((x) => x.v).join('・')) : null,
+          d.items.length ? h('div', { class: 'muted tl-items' },
+            d.items.every((x) => isDone(x.v)) ? '✅ ' : `${d.items.filter((x) => isDone(x.v)).length}/${d.items.length}・`,
+            d.items.map((x) => stripDone(x.v)).join('・')) : null,
           d.stay ? h('div', { class: 'tl-stay' }, '🏠 ' + (d.stay.hotel?.v || d.stay.name.v)) : null),
         w ? h('div', { class: 'tl-weather' }, WMO[w.code] || '🌡️', h('small', null, `${Math.round(w.min)}°/${Math.round(w.max)}°`)) : null);
     }))));
@@ -639,18 +666,22 @@ function renderDay(d, idx, P) {
     (d.groundPrice?.v || state.edit) ? h('p', { class: 'muted' }, '交通費 NT$ ', field(d.groundPrice, { numeric: true, noLink: true })) : null) : null;
 
   const placesByName = new Map(parsePlaces().list.map((p) => [p.name.v, p]));
+  const doneCount = d.items.filter((x) => isDone(x.v)).length;
   const items = h('section', { class: 'card' },
-    h('h2', null, '📍 今日計畫'),
+    h('h2', null, '📍 今日計畫', d.items.length ? h('small', { class: 'muted' }, `  ${doneCount} / ${d.items.length} 完成`) : null),
     d.items.length ? h('ul', { class: 'items' }, d.items.map((it) => {
-      const p = placesByName.get(it.v);
-      return h('li', null,
-        h('div', { class: 'item-main' }, field(it, { multiline: true, placeholder: '行程內容' }),
+      const done = isDone(it.v);
+      const text = { ...it, v: stripDone(it.v), prefix: done ? '✅ ' : '' };
+      const p = placesByName.get(text.v);
+      return h('li', { class: done ? 'done' : null },
+        h('input', { type: 'checkbox', class: 'item-check', checked: done, title: done ? '標記為未完成' : '標記為完成', 'aria-label': '完成', onchange: () => toggleDone(it) }),
+        h('div', { class: 'item-main' }, field(text, { multiline: true, placeholder: '行程內容' }),
           p && !state.edit ? h('small', { class: 'muted' }, [p.local?.v, p.addr?.v].filter(Boolean).join('・')) : null),
         state.edit ? h('button', { class: 'del', title: '刪除', onclick: () => {
-          if (!confirm(`刪除「${it.v}」？`)) return;
+          if (!confirm(`刪除「${text.v}」？`)) return;
           queueOps([{ op: 'set', sheet: it.sheet, row: it.r + 1, col: it.c + 1, v: '', old: it.v }], { now: true, reload: true });
           setLocal(it.sheet, it.r, it.c, ''); render();
-        } }, '✕') : mapBtn(p?.addr?.v || it.v, p?.name.l || it.l));
+        } }, '✕') : mapBtn(p?.addr?.v || text.v, p?.name.l || it.l));
     })) : h('p', { class: 'muted' }, '還沒有安排，自由行動 🙌'),
     state.edit && P.rPlan >= 0 ? addItemForm((v, l) => {
       queueOps([{ op: 'append', sheet: '行程表', col: d.c + 1, startRow: P.rPlan + 2, v, l }], { now: true, reload: true });

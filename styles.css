@@ -158,6 +158,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 14px; }
   padding: 10px 12px; margin-bottom: 8px; background: var(--ice); border-radius: 10px;
   border-left: 3px solid var(--accent); white-space: pre-line;
 }
+.item-check { flex: 0 0 auto; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--good); cursor: pointer; }
+.items li.done { border-left-color: var(--good); background: #f1f8f4; }
+.items li.done .item-main > .f { color: var(--muted); text-decoration: line-through; }
 .item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .item-main small { white-space: normal; }
 .map-btn {
