@@ -34,6 +34,12 @@
     .key { display: inline-block; background: var(--ice); border: 1px solid var(--ice-2); border-radius: 8px; padding: 0 7px; font-size: 0.9em; white-space: nowrap; }
     .toc { display: flex; flex-wrap: wrap; gap: 6px; }
     .toc a { background: var(--ice); color: var(--navy); text-decoration: none; border-radius: 999px; padding: 3px 12px; font-size: 0.9rem; }
+    .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 2px 0 14px; }
+    .btns .b { color: #fff; text-decoration: none; font-weight: 700; font-size: 0.9rem; letter-spacing: 0.04em;
+      padding: 8px 14px; border-radius: 6px; box-shadow: 0 2px 6px rgba(22, 50, 79, 0.18); white-space: nowrap; }
+    .btns .b:active { transform: scale(0.96); }
+    .btns .red { background: #e2574c; } .btns .blue { background: #2f80c9; } .btns .green { background: #1f9d6b; }
+    html { scroll-behavior: smooth; }
     footer { text-align: center; color: var(--muted); font-size: 0.85rem; }
   </style>
 </head>
@@ -47,6 +53,11 @@
   </header>
 
   <main>
+    <nav class="btns" aria-label="快速連結">
+      <a class="b red" href="./">🌐 打開網站</a>
+      <a class="b blue" href="#toc">📖 使用說明</a>
+      <a class="b green" href="#own">🧳 做自己的旅行網頁</a>
+    </nav>
     <section class="card">
       <h2><span class="ico" data-ico="pin"></span>先打開網頁</h2>
       <a class="go" href="./">打開行程網頁 →</a>
@@ -59,7 +70,7 @@
       <p class="tip">💡 從 LINE 點開的話，先按右下角（或右上角 ⋯）選「用預設瀏覽器開啟」，才能加到主畫面。</p>
     </section>
 
-    <section class="card">
+    <section class="card" id="toc">
       <h2>📖 目錄</h2>
       <nav class="toc">
         <a href="#money">記帳</a><a href="#today">今天卡片</a><a href="#plan">行程</a><a href="#places">美食景點</a>
