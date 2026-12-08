@@ -231,34 +231,57 @@ function parseMoney() {
   const totalCol = head.findIndex((x) => (x?.v || '').toUpperCase() === 'TOTAL');
   const people = [];
   head.forEach((x, c) => { if (x && c !== totalCol && c > 1 && (totalCol < 0 || c < totalCol)) people.push({ name: x.v, c }); });
+  const names = people.map((p) => p.name);
   const noteCol = totalCol >= 0 ? totalCol : (people.at(-1)?.c ?? 5) + 2;
-  // 「人數」標籤右邊那格
-  let headcount = people.length;
-  rows.slice(0, 6).forEach((row) => row.forEach((x, c) => { if (x?.v === '人數' && num(row[c + 1]?.v)) headcount = num(row[c + 1].v); }));
+
+  // 「item」那一列是支出的標題列；日期放 A 欄，分攤對象放標題寫著「分攤」的欄（沒有就用備註右邊那欄）
+  const headRow = rows.findIndex((row) => (row?.[1]?.v || '').toLowerCase() === 'item');
+  const start = Math.max(1, headRow + 1);
+  const hr = start - 1;
+  const dateCol = 0;
+  let splitCol = (rows[hr] || []).findIndex((x) => (x?.v || '').trim() === '分攤');
+  const needHeaders = [];
+  if (!rows[hr]?.[dateCol]) needHeaders.push({ op: 'set', sheet: S, row: hr + 1, col: dateCol + 1, v: '日期', old: '' });
+  if (splitCol < 0) {
+    splitCol = noteCol + 1;
+    needHeaders.push({ op: 'set', sheet: S, row: hr + 1, col: splitCol + 1, v: '分攤', old: rows[hr]?.[splitCol]?.v || '' });
+  }
 
   const sections = [];
   const items = [];
   let sec = null;
-  const start = Math.max(1, rows.findIndex((row) => (row?.[1]?.v || '').toLowerCase() === 'item') + 1);
   let clearRow = null;
   for (let r = start; r < rows.length; r++) {
     const a = rows[r]?.[0], b = rows[r]?.[1];
     if (b?.v === 'Clear') { clearRow = r; continue; }
-    if (a && !b) { sec = { name: a.v, r }; sections.push(sec); continue; }
+    if (a && !b && !parseDate(a.v)) { sec = { name: a.v, r }; sections.push(sec); continue; }
     if (!b) continue;
+    const paid = people.map((p) => ref(S, r, p.c));
+    const split = ref(S, r, splitCol);
+    const date = ref(S, r, dateCol);
     items.push({
       r, sec: sec?.name || '',
-      item: ref(S, r, 1),
-      paid: people.map((p) => ref(S, r, p.c)),
-      note: ref(S, r, noteCol),
+      item: ref(S, r, 1), paid, note: ref(S, r, noteCol), split, date,
+      d: parseDate(date.v),
+      total: paid.reduce((s, p) => s + num(p.v), 0),
+      parts: parseSplit(split.v, names),
     });
   }
   sections.forEach((s, i) => (s.end = sections[i + 1]?.r ?? clearRow));
   const paid = people.map((p, i) => items.reduce((sum, it) => sum + num(it.paid[i].v), 0));
+  const owed = people.map(() => 0);
+  items.forEach((it) => it.parts.forEach((i) => (owed[i] += it.total / it.parts.length)));
   const total = paid.reduce((a, b) => a + b, 0);
-  const share = headcount ? total / headcount : 0;
-  return { people, items, sections, paid, total, share, headcount, noteCol, start };
+  return { people, names, items, sections, paid, owed, total, noteCol, splitCol, start, needHeaders };
 }
+
+/** 「Yong,Sophia」→ 成員的索引；空白或對不到人 = 所有人平分 */
+function parseSplit(v, names) {
+  const toks = String(v || '').split(/[,，、/\s]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const idx = [...new Set(toks.map((t) => names.findIndex((n) => n.toLowerCase() === t)).filter((i) => i >= 0))];
+  return idx.length ? idx.sort((a, b) => a - b) : names.map((_, i) => i);
+}
+const splitText = (parts, names) => (parts.length === names.length ? '' : parts.map((i) => names[i]).join(','));
 
 function settle(names, balances) {
   const cred = [], debt = [];
@@ -1000,47 +1023,116 @@ function addPlaceForm(groups) {
 function renderMoney() {
   const M = parseMoney();
   if (!M.people.length) return [emptyHint('記帳分頁第一列找不到成員名字。')];
-  const names = M.people.map((p) => p.name);
-  const bal = M.paid.map((p) => p - M.share);
+  const { names } = M;
+  const bal = M.paid.map((p, i) => p - M.owed[i]);
   const plan = settle(names, bal);
   const summary = h('section', { class: 'card money-summary' },
     h('div', { class: 'stat-row' },
       h('div', { class: 'stat' }, h('small', null, '總花費'), h('b', null, 'NT$ ' + fmtMoney(M.total))),
-      h('div', { class: 'stat' }, h('small', null, `每人分攤（${M.headcount} 人）`), h('b', null, 'NT$ ' + fmtMoney(M.share)))),
+      h('div', { class: 'stat' }, h('small', null, `平均每人（${names.length} 人）`), h('b', null, 'NT$ ' + fmtMoney(M.total / names.length)))),
     h('table', { class: 'people' },
-      h('thead', null, h('tr', null, h('th', null, ''), h('th', null, '已付'), h('th', null, '差額'))),
-      h('tbody', null, M.people.map((p, i) => h('tr', null, h('td', null, p.name), h('td', null, fmtMoney(M.paid[i])),
+      h('thead', null, h('tr', null, h('th', null, ''), h('th', null, '已付'), h('th', null, '應付'), h('th', null, '差額'))),
+      h('tbody', null, M.people.map((p, i) => h('tr', null, h('td', null, p.name), h('td', null, fmtMoney(M.paid[i])), h('td', null, fmtMoney(M.owed[i])),
         h('td', { class: bal[i] >= 0 ? 'pos' : 'neg' }, (bal[i] >= 0 ? '+' : '') + fmtMoney(bal[i])))))),
     plan.length ? h('div', { class: 'settle' }, h('small', { class: 'muted' }, '結算建議'),
       plan.map((x) => h('div', null, `${x.from} → ${x.to}  NT$ ${fmtMoney(x.amount)}`))) : null);
 
+  // 細項：預設依消費日期排列（沒填日期的放最前面，通常是行前就付的機票住宿）
+  const mode = state.moneyView || 'date';
+  const toggle = h('div', { class: 'seg' },
+    h('button', { class: mode === 'date' ? 'active' : '', onclick: () => { state.moneyView = 'date'; render(); } }, '📅 依日期'),
+    h('button', { class: mode === 'cat' ? 'active' : '', onclick: () => { state.moneyView = 'cat'; render(); } }, '🏷️ 依分類'));
+  let groups;
+  if (mode === 'date') {
+    const keyOf = (it) => (it.d ? it.d.getTime() : -Infinity);
+    const keys = [...new Set(M.items.map(keyOf))].sort((a, b) => a - b);
+    groups = keys.map((k) => ({
+      title: k === -Infinity ? '行前 / 未填日期' : `${md(new Date(k))}（${WEEK[new Date(k).getDay()]}）`,
+      items: M.items.filter((it) => keyOf(it) === k),
+    }));
+  } else {
+    const secs = M.sections.length ? M.sections : [{ name: '' }];
+    groups = secs.map((s) => ({ title: s.name || '支出', items: M.items.filter((it) => it.sec === s.name).sort((a, b) => (a.d || 0) - (b.d || 0)) }));
+  }
+  const lists = groups.map((g) => h('section', { class: 'card' },
+    h('h2', null, g.title, h('small', { class: 'muted' }, `  NT$ ${fmtMoney(g.items.reduce((s, it) => s + it.total, 0))}`)),
+    g.items.length ? h('ul', { class: 'expenses' }, g.items.map((it) => expenseRow(it, M, mode))) : h('p', { class: 'muted' }, '還沒有支出')));
+
   const bySec = M.sections.length ? M.sections : [{ name: '', r: M.start - 1, end: null }];
-  const lists = bySec.map((sec) => {
-    const its = M.items.filter((x) => x.sec === sec.name);
-    const subtotal = its.reduce((s, it) => s + it.paid.reduce((a, p) => a + num(p.v), 0), 0);
-    return h('section', { class: 'card' },
-      h('h2', null, sec.name || '支出', h('small', { class: 'muted' }, `  NT$ ${fmtMoney(subtotal)}`)),
-      its.length ? h('ul', { class: 'expenses' }, its.map((it) => {
-        const payers = it.paid.map((p, i) => ({ p, name: names[i] })).filter((x) => x.p.v);
-        return h('li', null,
-          h('div', { class: 'exp-main' },
-            h('div', null, field(it.item, { placeholder: '項目' })),
-            it.note.v || state.edit ? h('small', { class: 'muted' }, field(it.note, { placeholder: '備註 / 連結', display: (v) => v.length > 40 ? v.slice(0, 40) + '…' : v })) : null),
-          state.edit
-            ? h('div', { class: 'exp-paid' }, it.paid.map((p, i) => h('label', null, h('small', null, names[i]), field(p, { numeric: true, noLink: true, placeholder: '0' }))),
-              h('button', { class: 'del', title: '刪除', onclick: () => {
-                if (!confirm(`刪除「${it.item.v}」？`)) return;
-                queueOps([{ op: 'deleteRow', sheet: '記帳', row: it.r + 1, col: 2, old: it.item.v }], { now: true, reload: true });
-              } }, '✕'))
-            : h('div', { class: 'exp-amt' }, payers.map((x) => h('div', null, h('small', { class: 'muted' }, x.name + ' '), fmtMoney(num(x.p.v))))));
-      })) : h('p', { class: 'muted' }, '還沒有支出'));
-  });
   const fab = h('button', { class: 'fab', onclick: () => openExpense(true), 'aria-label': '新增記帳' }, '＋ 記一筆');
-  return [summary, converterCard(), ...lists, fab, state.expenseOpen ? expenseSheet(addExpenseForm(M, bySec)) : null];
+  return [summary, converterCard(), h('div', { class: 'list-head' }, h('b', null, '支出明細'), toggle), ...lists, fab,
+    state.expenseOpen ? expenseSheet(addExpenseForm(M, bySec)) : null];
 }
 
+/** 欄位標題（日期 / 分攤）還沒有時，第一次寫入前先補上 */
+function headerOpsOnce(M) {
+  if (!M.needHeaders.length || state.moneyHeadersSent) return [];
+  state.moneyHeadersSent = true;
+  return M.needHeaders;
+}
+
+function expenseRow(it, M, mode) {
+  const { names } = M;
+  const payers = it.paid.map((p, i) => ({ p, name: names[i] })).filter((x) => x.p.v);
+  const shared = it.parts.length < names.length ? '👥 ' + it.parts.map((i) => names[i]).join('、') + ' 分攤' : '';
+  if (!state.edit) {
+    return h('li', null,
+      h('div', { class: 'exp-main' },
+        h('div', null, field(it.item)),
+        h('div', { class: 'exp-meta' },
+          mode === 'date' && it.sec ? h('span', { class: 'pill' }, it.sec) : null,
+          mode === 'cat' && it.d ? h('span', { class: 'pill' }, md(it.d)) : null,
+          shared ? h('span', { class: 'pill split' }, shared) : null),
+        it.note.v ? h('small', { class: 'muted' }, field(it.note, { display: (v) => (v.length > 40 ? v.slice(0, 40) + '…' : v) })) : null),
+      h('div', { class: 'exp-amt' }, payers.map((x) => h('div', null, h('small', { class: 'muted' }, x.name + ' '), fmtMoney(num(x.p.v))))));
+  }
+  // 編輯模式：日期、分攤對象、每人付的金額都可以改
+  const dateIn = h('input', { type: 'date', class: 'in date-in', 'aria-label': '消費日期' });
+  dateIn.value = it.d ? it.date.v.slice(0, 10) : '';
+  dateIn.addEventListener('change', () => {
+    const hdr = headerOpsOnce(M);
+    if (hdr.length) queueOps(hdr);
+    saveCell(it.date, dateIn.value);
+  });
+  return h('li', { class: 'exp-edit' },
+    h('div', { class: 'exp-main' },
+      h('div', null, field(it.item, { placeholder: '項目' })),
+      h('div', { class: 'exp-meta' }, dateIn),
+      splitPicker(names, it.parts, (parts) => {
+        const hdr = headerOpsOnce(M);
+        if (hdr.length) queueOps(hdr);
+        saveCell(it.split, splitText(parts, names), '');
+        render();
+      }),
+      h('small', { class: 'muted' }, field(it.note, { placeholder: '備註 / 連結' }))),
+    h('div', { class: 'exp-paid' }, it.paid.map((p, i) => h('label', null, h('small', null, names[i] + ' 付'), field(p, { numeric: true, noLink: true, placeholder: '0' }))),
+      h('button', { class: 'del', title: '刪除', onclick: () => {
+        if (!confirm(`刪除「${it.item.v}」？`)) return;
+        queueOps([{ op: 'deleteRow', sheet: '記帳', row: it.r + 1, col: 2, old: it.item.v }], { now: true, reload: true });
+      } }, '✕')));
+}
+
+/** 分攤對象：點名字切換，至少要留一個人 */
+function splitPicker(names, parts, onChange) {
+  const sel = new Set(parts);
+  const wrap = h('div', { class: 'split-picker' }, h('small', { class: 'muted' }, '分攤：'));
+  const draw = () => wrap.replaceChildren(...[h('small', { class: 'muted' }, '分攤：'),
+    ...names.map((n, i) => h('button', { type: 'button', class: 'tag' + (sel.has(i) ? ' active' : ''), onclick: () => {
+      if (sel.has(i)) { if (sel.size === 1) return toast('至少要有一個人分攤'); sel.delete(i); } else sel.add(i);
+      draw(); onChange([...sel].sort((a, b) => a - b));
+    } }, n)),
+    sel.size < names.length ? h('button', { type: 'button', class: 'link', onclick: () => { names.forEach((_, i) => sel.add(i)); draw(); onChange([...sel]); } }, '全部') : null].filter(Boolean));
+  draw();
+  return wrap;
+}
+
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
 function addExpenseForm(M, secs) {
+  const { names } = M;
   const sec = h('select', null, secs.map((s, i) => h('option', { value: i }, s.name || '支出')));
+  const date = h('input', { type: 'date', class: 'in', 'aria-label': '消費日期' });
+  date.value = todayIso();
   const item = h('input', { class: 'in', placeholder: '項目，例如：拉麵' });
   const payer = h('select', null, M.people.map((p, i) => h('option', { value: i }, `${p.name} 付`)));
   const cur = h('select', { class: 'cur' }, h('option', { value: 'JPY' }, '¥ 日圓'), h('option', { value: 'TWD' }, 'NT$ 台幣'));
@@ -1048,13 +1140,18 @@ function addExpenseForm(M, secs) {
   const amt = h('input', { class: 'in', inputmode: 'decimal' });
   const preview = h('div', { class: 'fx-preview' });
   const note = h('input', { class: 'in', placeholder: '備註（選填）' });
+  let parts = names.map((_, i) => i);
   const twd = () => (cur.value === 'JPY' ? Math.round(num(amt.value) * fx.rate) : num(amt.value));
   const upd = () => {
     amt.placeholder = cur.value === 'JPY' ? '金額 ¥' : '金額 NT$';
-    preview.replaceChildren(...(cur.value === 'JPY' ? [num(amt.value) ? h('b', null, `≈ NT$ ${fmtMoney(twd())}`) : '', rateLine()] : []));
+    const each = parts.length ? twd() / parts.length : 0;
+    preview.replaceChildren(
+      num(amt.value) ? h('b', null, (cur.value === 'JPY' ? `≈ NT$ ${fmtMoney(twd())}・` : '') + `${parts.length} 人分，每人 NT$ ${fmtMoney(each)}`) : '',
+      cur.value === 'JPY' ? rateLine() : '');
   };
   amt.addEventListener('input', upd);
   cur.addEventListener('change', () => { fx.cur = cur.value; saveFx(); upd(); });
+  const picker = splitPicker(names, parts, (p) => { parts = p; upd(); });
   upd();
   const submit = () => {
     if (!item.value.trim() || !num(amt.value)) return toast('請填項目和金額');
@@ -1062,18 +1159,21 @@ function addExpenseForm(M, secs) {
     if (!ensureToken()) return;
     const s = secs[+sec.value];
     const cols = { 2: { v: item.value.trim() } };
+    if (date.value) cols[1] = { v: date.value };
     cols[M.people[+payer.value].c + 1] = { v: String(twd()) };
     const memo = [cur.value === 'JPY' ? `¥${fmtMoney(num(amt.value))}（匯率 ${fmtRate(fx.rate)}）` : '', note.value.trim()].filter(Boolean).join('・');
     if (memo) cols[M.noteCol + 1] = { v: memo };
-    queueOps([{ op: 'insert', sheet: '記帳', startRow: s.r + 2, endRow: s.end != null ? s.end + 1 : undefined, cols, checkCols: [2] }], { now: true, reload: true });
+    const st = splitText(parts, names);
+    if (st) cols[M.splitCol + 1] = { v: st };
+    queueOps([...headerOpsOnce(M), { op: 'insert', sheet: '記帳', startRow: s.r + 2, endRow: s.end != null ? s.end + 1 : undefined, cols, checkCols: [2] }], { now: true, reload: true });
     toast(`新增中…（NT$ ${fmtMoney(twd())}）`);
-    item.value = ''; amt.value = ''; note.value = ''; upd();
     state.expenseOpen = false; document.body.classList.remove('sheet-open');
   };
   state.afterRender.push(() => item.focus());
   return h('section', { class: 'add-form' },
     h('div', { class: 'sheet-head' }, h('h2', null, '＋ 記一筆'), h('button', { class: 'icon-close', onclick: () => openExpense(false), 'aria-label': '關閉' }, '✕')),
-    h('div', { class: 'form-grid' }, sec, payer, item, h('div', { class: 'amt-row' }, cur, amt), note), preview,
+    h('div', { class: 'form-grid' }, date, sec, item, payer, h('div', { class: 'amt-row' }, cur, amt), note),
+    picker, preview,
     h('button', { class: 'primary wide', onclick: submit }, '新增到試算表'));
 }
 
