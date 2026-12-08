@@ -22,7 +22,38 @@
 var SHEETS = ['行程表', '記帳', '吃', '景點', '物品', '日常用語', '備註'];
 
 function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.geocode) return json_({ geo: geocode_(JSON.parse(p.geocode)) });
   return json_(readAll_());
+}
+
+/**
+ * 把地名 / 地址換成座標，給網頁的「今日地圖」用。
+ * 用 Google 地圖的地理編碼（和 Code.gs 的 GOOGLEMAPS_* 公式同一個服務），
+ * 查過的結果存在指令碼屬性裡，同一個地點不會重複查。
+ */
+function geocode_(queries) {
+  var props = PropertiesService.getScriptProperties();
+  var out = {};
+  var geocoder = Maps.newGeocoder().setLanguage('ja').setRegion('jp');
+  (queries || []).slice(0, 25).forEach(function (q) {
+    q = String(q || '').trim();
+    if (!q || out.hasOwnProperty(q)) return;
+    var key = 'geo:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, q, Utilities.Charset.UTF_8));
+    var cached = props.getProperty(key);
+    if (cached) { out[q] = JSON.parse(cached); return; }
+    var res = null;
+    try {
+      var r = geocoder.geocode(q);
+      if (r.status === 'OK' && r.results.length) {
+        var g = r.results[0];
+        res = { lat: g.geometry.location.lat, lng: g.geometry.location.lng, addr: g.formatted_address };
+      }
+    } catch (err) {}
+    if (res) props.setProperty(key, JSON.stringify(res));
+    out[q] = res;
+  });
+  return out;
 }
 
 function doPost(e) {
@@ -63,7 +94,7 @@ function doPost(e) {
 
 /**
  * 支援的操作（row / col 都從 1 開始）：
- *  {op:'set', sheet, row, col, v, l?, old?}           修改一格；old 與目前內容不同時視為衝突、不寫入
+ *  {op:'set', sheet, row, col, v, l?, old?, clearLink?} 修改一格；old 與目前內容不同時視為衝突、不寫入
  *  {op:'append', sheet, col, startRow, v, l?}         在某一欄從 startRow 往下找第一個空格寫入
  *  {op:'insert', sheet, startRow, endRow?, cols:{col:{v,l}}, checkCols:[...]}
  *        在 startRow ~ endRow-1 之間找第一個 checkCols 都是空的列寫入；
@@ -79,7 +110,7 @@ function applyOp_(sh, op) {
       if (curV !== op.old) return { ok: false, conflict: true, current: curV };
     }
     if (range.getFormula()) return { ok: false, error: '這格是公式，不能從網頁修改' };
-    write_(range, op.v, op.l);
+    write_(range, op.v, op.l, op.clearLink);
     return { ok: true };
   }
   if (op.op === 'append') {
@@ -124,10 +155,13 @@ function applyOp_(sh, op) {
   return { ok: false, error: '未知的操作 ' + op.op };
 }
 
-function write_(range, v, l) {
+function write_(range, v, l, clearLink) {
   v = v === undefined || v === null ? '' : String(v);
   if (l && v !== '') {
     range.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(v).setLinkUrl(l).build());
+  } else if (clearLink && v !== '') {
+    // 調換行程順序時，確保原本那格的連結不會留下來
+    range.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(v).build());
   } else if (v === '') {
     range.clearContent();
   } else {

@@ -293,3 +293,30 @@ body.editing .fl-time .in { font-size: 1rem; font-weight: 400; }
   .tabs, .hero-actions, .day-chips, .day-nav, .map-btn, .edit-bar { display: none !important; }
   body { padding: 0; background: #fff; }
 }
+
+/* 今日地圖 */
+.day-map { height: 320px; border-radius: 12px; overflow: hidden; background: var(--ice); display: grid; place-items: center; z-index: 0; }
+.day-map.leaflet-container { display: block; }
+.map-msg { padding: 20px; text-align: center; margin: 0; }
+.map-missing { margin-top: 6px; }
+.map-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.btn.primary-btn { background: var(--navy); color: #fff; padding: 7px 14px; }
+.pin { display: grid !important; place-items: center; border-radius: 50%; color: #fff; font-weight: 700; font-size: 14px;
+  border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+.pin-item { background: var(--accent); }
+.pin-done { background: #9aa8b5; }
+.pin-hotel { background: var(--warm); font-size: 15px; }
+.pop b { display: block; margin-bottom: 4px; }
+.order { display: flex; flex-direction: column; gap: 2px; }
+.order button { border: 1px solid var(--ice-2); background: #fff; border-radius: 6px; width: 28px; height: 22px; line-height: 1; padding: 0; }
+.order button:disabled { opacity: 0.3; cursor: default; }
+
+/* 匯率 */
+.rate-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 0.85rem; margin-top: 6px; }
+.converter .conv-row { display: flex; gap: 10px; align-items: center; }
+.converter .in.big { font-size: 1.2rem; flex: 1; }
+.conv-out { font-size: 1.3rem; color: var(--navy); white-space: nowrap; min-width: 120px; text-align: right; }
+.amt-row { display: flex; gap: 6px; }
+.amt-row .cur { flex: 0 0 auto; }
+.fx-preview { margin: -2px 0 10px; }
+.fx-preview b { color: var(--navy); }
