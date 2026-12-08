@@ -245,3 +245,80 @@ function toCell_(value, display, formula, rich, tz) {
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
+
+/**
+ * 【只需執行一次】把「記帳」分頁第 2～4 列的公式改成依實際分攤計算。
+ * 在 Apps Script 編輯器上方的函式選單選 setupExpenseSplit，按「執行」。
+ *
+ *  第 2 列（應付）：每個人依 I 欄「分攤」計算該付多少；分攤欄空白 = 全員平分
+ *  第 3 列（已付）：不變
+ *  第 4 列（差額）：已付 − 自己的應付
+ * 執行完會在「執行記錄」顯示驗算結果。
+ */
+function setupExpenseSplit() {
+  var sh = SpreadsheetApp.getActive().getSheetByName('記帳');
+  if (!sh) throw new Error('找不到「記帳」分頁');
+  var lastCol = sh.getLastColumn();
+  var head = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
+  var totalCol = head.findIndex(function (x) { return x.trim().toUpperCase() === 'TOTAL'; }) + 1; // 1 起算
+  if (!totalCol) throw new Error('第 1 列找不到 TOTAL');
+  var people = [];
+  for (var c = 3; c < totalCol; c++) if (head[c - 1].trim()) people.push(c);
+  if (!people.length) throw new Error('第 1 列找不到成員名字');
+
+  // 「item」標題列、分攤欄
+  var colB = sh.getRange(1, 2, sh.getLastRow(), 1).getDisplayValues();
+  var headRow = 0;
+  for (var r = 0; r < colB.length; r++) if (colB[r][0].trim().toLowerCase() === 'item') { headRow = r + 1; break; }
+  if (!headRow) throw new Error('B 欄找不到 item 標題列');
+  var hdr = sh.getRange(headRow, 1, 1, Math.max(lastCol, totalCol + 1)).getDisplayValues()[0];
+  var splitCol = hdr.findIndex(function (x) { return x.trim() === '分攤'; }) + 1 || totalCol + 1;
+  if (!sh.getRange(headRow, 1).getDisplayValue()) sh.getRange(headRow, 1).setValue('日期');
+  if (!sh.getRange(headRow, splitCol).getDisplayValue()) sh.getRange(headRow, splitCol).setValue('分攤');
+
+  var L = function (col) { return columnLetter_(col); };
+  var first = headRow + 1;
+  var rng = function (col) { return L(col) + '$' + first + ':' + L(col); };
+  var tot = people.map(rng).join('+');
+  var sp = '","&REGEXREPLACE(LOWER(TRIM(' + rng(splitCol) + ')),"[,，、/ ]+",",")&","';
+  var has = function (nameCell) { return 'ISNUMBER(SEARCH(","&LOWER(' + nameCell + ')&",",sp))'; };
+  var cnt = people.map(function (c) { return has(L(c) + '$1'); }).join('+');
+
+  // 第 2 列先取消合併，再每人一格公式
+  sh.getRange(2, people[0], 1, people[people.length - 1] - people[0] + 1).breakApart();
+  people.forEach(function (c) {
+    var me = has(L(c) + '$1');
+    sh.getRange(2, c).setFormula(
+      '=ARRAYFORMULA(LET(tot,IFERROR(' + tot + ',0),sp,' + sp + ',cnt,' + cnt + ',' +
+      'SUM(IF(cnt=0,tot/' + people.length + ',IFERROR(' + me + '*tot/cnt,0)))))');
+    sh.getRange(4, c).setFormula('=' + L(c) + '3-' + L(c) + '2');
+  });
+  sh.getRange(2, 2).setValue('應付（依分攤）');
+  sh.getRange(2, totalCol).setFormula('=SUM(' + L(people[0]) + '2:' + L(people[people.length - 1]) + '2)');
+  SpreadsheetApp.flush();
+
+  // 驗算：用程式算一次，和公式結果比對
+  var n = sh.getLastRow() - first + 1;
+  var vals = sh.getRange(first, 1, n, Math.max(lastCol, splitCol)).getValues();
+  var names = people.map(function (c) { return head[c - 1].trim().toLowerCase(); });
+  var owed = people.map(function () { return 0; });
+  vals.forEach(function (row) {
+    var t = people.reduce(function (s, c) { return s + (typeof row[c - 1] === 'number' ? row[c - 1] : 0); }, 0);
+    if (!t) return;
+    var toks = String(row[splitCol - 1] || '').toLowerCase().split(/[,，、\/\s]+/).filter(String);
+    var idx = names.map(function (nm, i) { return toks.indexOf(nm) >= 0 ? i : -1; }).filter(function (i) { return i >= 0; });
+    if (!idx.length) idx = names.map(function (_, i) { return i; });
+    idx.forEach(function (i) { owed[i] += t / idx.length; });
+  });
+  var got = people.map(function (c) { return sh.getRange(2, c).getValue(); });
+  var ok = got.every(function (g, i) { return typeof g === 'number' && Math.abs(g - owed[i]) < 0.5; });
+  Logger.log('公式結果：' + JSON.stringify(got));
+  Logger.log('程式驗算：' + JSON.stringify(owed.map(function (x) { return Math.round(x * 100) / 100; })));
+  Logger.log(ok ? '✅ 公式已更新，結果與驗算一致' : '⚠️ 公式結果與驗算不一致，請把這段執行記錄貼給 Claude');
+}
+
+function columnLetter_(col) {
+  var s = '';
+  while (col > 0) { var m = (col - 1) % 26; s = String.fromCharCode(65 + m) + s; col = Math.floor((col - 1) / 26); }
+  return s;
+}
