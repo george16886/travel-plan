@@ -7,7 +7,7 @@
 </p>
 <p align="center">
   <a href="https://george16886.github.io/travel-plan/#plan/all"><img alt="日期範圍" src="https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fgeorge16886.github.io%2Ftravel-plan%2Fdata%2Fbadge-range.json"></a>
-  <img alt="倒數天數" src="https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fgeorge16886.github.io%2Ftravel-plan%2Fdata%2Fbadge-countdown.json">
+  <a href="https://george16886.github.io/travel-plan/#money"><img alt="倒數天數" src="https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fgeorge16886.github.io%2Ftravel-plan%2Fdata%2Fbadge-countdown.json"></a>
 </p>
 
 把一份 Google 試算表變成手機好用的旅行網頁：行程、記帳分帳、美食景點、行李清單都在一起，網頁上改的東西會直接存回試算表。
