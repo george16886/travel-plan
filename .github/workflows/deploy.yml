@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # README 標題跟著試算表名稱時要提交
   pages: write
   id-token: write
 
@@ -29,17 +29,40 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: 取得試算表名稱
+        run: |
+          # 向 Apps Script 問試算表目前的名稱；沒部署 Apps Script 或連不到時用 config.js 的 TITLE
+          URL=$(grep -oP "APPS_SCRIPT_URL:\s*'\K[^']+" config.js || true)
+          NAME=""
+          if [ -n "$URL" ]; then
+            NAME=$(curl -sfL --max-time 60 "$URL" | python -c "import sys, json; print(json.load(sys.stdin).get('title', ''))" 2>/dev/null || true)
+          fi
+          [ -z "$NAME" ] && NAME=$(grep -oP "TITLE:\s*'\K[^']+" config.js)
+          echo "試算表名稱：$NAME"
+          echo "TRIP_TITLE=$NAME" >> "$GITHUB_ENV"
+
       - name: 從 Google 試算表產生快照
         run: |
           pip install --quiet openpyxl
           SHEET_ID=$(grep -oP "SHEET_ID:\s*'\K[^']+" config.js)
-          TITLE=$(grep -oP "TITLE:\s*'\K[^']+" config.js)
+          TITLE="$TRIP_TITLE"
           if curl -sfL -o /tmp/sheet.xlsx "https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=xlsx" \
              && python scripts/build_snapshot.py /tmp/sheet.xlsx data/snapshot.json "$TITLE"; then
             echo "快照已更新"
           else
             echo "::warning::讀不到試算表（共用設定是否改成不公開？），沿用 repo 裡的快照"
             git checkout -- data/snapshot.json
+          fi
+
+      - name: README 標題跟著試算表名稱
+        run: |
+          python scripts/sync_readme_title.py README.md "$TRIP_TITLE"
+          if ! git diff --quiet -- README.md; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "README 標題同步試算表名稱" -- README.md
+            # 同時有人 push 的話先接上最新的再推；失敗也不影響部署，下次會再試
+            git pull --rebase --autostash -q origin main && git push -q origin HEAD:main || echo "::warning::README 標題這次沒推上去，下次部署會再試"
           fi
 
       - name: 準備網站檔案

@@ -59,6 +59,8 @@ Google 試算表 ──(Apps Script WebApi.gs)──▶ 網頁即時讀寫
 | `sw.js`、`manifest.webmanifest`、`icon.svg` | 加到主畫面、離線使用 |
 | `apps-script/WebApi.gs` | 貼到試算表的 Apps Script：讀寫 API、地址查座標、記帳公式、產生範本 |
 | `scripts/build_snapshot.py` | 把試算表的 xlsx 轉成 `data/snapshot.json` |
+| `scripts/build_badges.py` | 算出 README 的日期範圍、倒數天數按鈕內容 |
+| `scripts/sync_readme_title.py` | 部署時把 README 標題換成試算表名稱（有變才由 GitHub Actions 自動提交） |
 | `.github/workflows/deploy.yml` | 產生快照並部署到 GitHub Pages |
 
 ## 從範本開始做自己的旅行網頁
