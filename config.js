@@ -5,7 +5,7 @@ window.TRIP_CONFIG = {
 
   // 部署 apps-script/WebApi.gs 後得到的網址（…/exec）。
   // 留空時網頁只讀 GitHub Actions 產生的快照，而且不能編輯。
-  APPS_SCRIPT_URL: '',
+  APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbzR_Vmap4LntX0Ve2hKkiKxRHS-5qLRR98UjOj5fG_Vq-QPw6_Tzg4DJ4CnrTuv4sNifw/exec',
 
   // 試算表讀不到標題時用的標題
   TITLE: '❄️2026冬遊北海道🇯🇵⛄',

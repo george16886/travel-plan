@@ -283,6 +283,8 @@ async function load(force, quiet) {
     } catch {}
   }
   let data = null;
+  const snapP = fetch('data/snapshot.json?t=' + Date.now(), { cache: 'no-store' })
+    .then((r) => r.json()).then((j) => (state.snapshot = j)).catch((e) => { console.warn('快照讀取失敗', e); return null; });
   if (CFG.APPS_SCRIPT_URL) {
     try {
       const res = await fetch(CFG.APPS_SCRIPT_URL, { cache: 'no-store' });
@@ -290,12 +292,8 @@ async function load(force, quiet) {
       if (!data?.sheets) data = null;
     } catch (e) { console.warn('Apps Script 讀取失敗', e); }
   }
-  if (!data) {
-    try {
-      const res = await fetch('data/snapshot.json?t=' + Date.now(), { cache: 'no-store' });
-      data = await res.json();
-    } catch (e) { console.warn('快照讀取失敗', e); }
-  }
+  const snap = await snapP;
+  data = data ? mergeLinks(data, snap) : snap;
   if (data) {
     setData(data);
     if (force && !quiet) toast('已重新載入');
@@ -304,6 +302,23 @@ async function load(force, quiet) {
   } else {
     toast('離線中，顯示上次的資料');
   }
+}
+
+/** Apps Script 讀不到「智慧型方塊」（例如 Google 地圖連結）裡的網址，從快照的同一格補回來 */
+function mergeLinks(live, snap) {
+  if (!snap?.sheets) return live;
+  const byText = new Map();
+  for (const sh of Object.values(snap.sheets)) for (const row of sh.rows) for (const x of row || []) if (x?.l && !byText.has(x.v)) byText.set(x.v, x.l);
+  for (const [name, sh] of Object.entries(live.sheets)) {
+    const srows = snap.sheets[name]?.rows || [];
+    sh.rows.forEach((row, r) => (row || []).forEach((x, c) => {
+      if (!x || x.l) return;
+      const sx = srows[r]?.[c];
+      const l = sx?.v === x.v && sx.l ? sx.l : byText.get(x.v);
+      if (l) x.l = l;
+    }));
+  }
+  return live;
 }
 
 function setData(data) {
@@ -411,7 +426,7 @@ async function flush() {
     else if (errs.length) toast(errs[0].error, 4000);
     setSaveState('✓ 已儲存');
     delete j.ok; delete j.results; delete j.conflicts;
-    state.data = j;
+    state.data = mergeLinks(j, state.snapshot);
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(j)); } catch {}
     if (reload || j.conflicts?.length || errs.length) safeRender();
   } catch (e) {
