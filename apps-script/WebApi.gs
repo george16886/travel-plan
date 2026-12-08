@@ -313,7 +313,28 @@ function setupExpenseSplit() {
   });
   sh.getRange(2, 2).setValue('應付（依分攤）');
   sh.getRange(2, totalCol).setFormula('=SUM(' + L(people[0]) + '2:' + L(people[people.length - 1]) + '2)');
+
+  // 每個分類的標題列（A 欄有字、B 欄空白），在 TOTAL 欄顯示這個分類的總花費。
+  // 範圍一路算到下一個分類的標題列：網頁在分類最後面插入新列時，範圍會自動跟著變大。
+  var ab = sh.getRange(first, 1, lastRow - first + 1, 2).getValues();
+  var heads = [];
+  ab.forEach(function (r, i) { if (r[0] !== '' && r[1] === '' && !(r[0] instanceof Date)) heads.push(first + i); });
+  var p0 = L(people[0]), p1 = L(people[people.length - 1]);
+  var done = [];
+  heads.forEach(function (hr, i) {
+    var cell = sh.getRange(hr, totalCol);
+    if (cell.getDisplayValue() !== '' && !cell.getFormula()) {
+      Logger.log('⚠️ ' + L(totalCol) + hr + ' 已經有內容，沒有放分類小計');
+      return;
+    }
+    var next = heads[i + 1];
+    cell.setFormula('=SUM(' + p0 + (hr + 1) + ':' + p1 + (next ? next : '') + ')');
+    done.push(hr);
+  });
   SpreadsheetApp.flush();
+  Logger.log('分類小計：' + done.map(function (hr) {
+    return sh.getRange(hr, 1).getDisplayValue() + ' ' + sh.getRange(hr, totalCol).getDisplayValue();
+  }).join('、'));
 
   // 驗算：用程式算一次，和公式結果比對
   var n = lastRow - first + 1;
