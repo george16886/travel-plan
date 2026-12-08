@@ -101,6 +101,7 @@ function doPost(e) {
  *        找不到就在 endRow 前插入一列（沒有 endRow 就加在最後）
  *  {op:'deleteRow', sheet, row, col, old}             刪除整列（col/old 用來確認刪的是同一筆）
  *  {op:'addSection', sheet:'記帳', name}              記帳新增分類，並更新各分類小計公式
+ *  {op:'moveRow', sheet, row, col, old, startRow, endRow?, checkCols?} 整列搬到另一個範圍（記帳改分類）
  */
 function applyOp_(sh, op) {
   if (op.op === 'set') {
@@ -125,21 +126,7 @@ function applyOp_(sh, op) {
   }
   if (op.op === 'insert') {
     var cols = Object.keys(op.cols).map(Number);
-    var check = op.checkCols && op.checkCols.length ? op.checkCols : cols;
-    var target = 0;
-    var end = op.endRow || sh.getLastRow() + 1;
-    for (var r = op.startRow; r < end && !target; r++) {
-      var empty = check.every(function (c) { return sh.getRange(r, c).getDisplayValue() === ''; });
-      if (empty) target = r;
-    }
-    if (!target) {
-      if (op.endRow) {
-        sh.insertRowBefore(op.endRow);
-        target = op.endRow;
-      } else {
-        target = sh.getLastRow() + 1;
-      }
-    }
+    var target = findTargetRow_(sh, op.startRow, op.endRow, op.checkCols && op.checkCols.length ? op.checkCols : cols).row;
     cols.forEach(function (c) {
       var cell = op.cols[c];
       write_(sh.getRange(target, c), cell.v, cell.l);
@@ -167,6 +154,18 @@ function applyOp_(sh, op) {
     sectionTotals_(sh, lay.first, lay.people, lay.totalCol);
     return { ok: true, row: at };
   }
+  if (op.op === 'moveRow') {
+    // 記帳改分類：把整列（值、連結、格式）搬到目標分類，再刪掉原本那列
+    var src = op.row;
+    var cur3 = cellJson_(sh.getRange(src, op.col));
+    if ((cur3 ? cur3.v : '') !== op.old) return { ok: false, conflict: true, current: cur3 ? cur3.v : '' };
+    var t = findTargetRow_(sh, op.startRow, op.endRow, op.checkCols || [op.col]);
+    if (t.inserted && t.row <= src) src++; // 在上面插了一列，原本那列往下移
+    var width = sh.getLastColumn();
+    sh.getRange(src, 1, 1, width).copyTo(sh.getRange(t.row, 1, 1, width));
+    sh.deleteRow(src);
+    return { ok: true, row: t.row > src ? t.row - 1 : t.row };
+  }
   if (op.op === 'deleteRow') {
     var cur2 = cellJson_(sh.getRange(op.row, op.col));
     var v2 = cur2 ? cur2.v : '';
@@ -175,6 +174,20 @@ function applyOp_(sh, op) {
     return { ok: true };
   }
   return { ok: false, error: '未知的操作 ' + op.op };
+}
+
+/** 在 startRow ~ endRow-1 找第一個 checkCols 都空白的列；找不到就在 endRow 前插入一列（沒有 endRow 就用最後面） */
+function findTargetRow_(sh, startRow, endRow, checkCols) {
+  var end = endRow || sh.getLastRow() + 1;
+  for (var r = startRow; r < end; r++) {
+    var empty = checkCols.every(function (c) { return sh.getRange(r, c).getDisplayValue() === ''; });
+    if (empty) return { row: r, inserted: false };
+  }
+  if (endRow) {
+    sh.insertRowBefore(endRow);
+    return { row: endRow, inserted: true };
+  }
+  return { row: sh.getLastRow() + 1, inserted: false };
 }
 
 function write_(range, v, l, clearLink) {

@@ -1106,7 +1106,7 @@ function expenseRow(it, M, mode) {
   return h('li', { class: 'exp-edit' },
     h('div', { class: 'exp-main' },
       h('div', null, field(it.item, { placeholder: '項目' })),
-      h('div', { class: 'exp-meta' }, dateIn),
+      h('div', { class: 'exp-meta' }, dateIn, sectionSelect(it, M)),
       splitPicker(names, it.parts, (parts) => {
         const hdr = headerOpsOnce(M);
         if (hdr.length) queueOps(hdr);
@@ -1202,6 +1202,22 @@ function addExpenseForm(M, secs) {
     h('div', { class: 'form-grid' }, date, sec, item, payer, h('div', { class: 'amt-row' }, cur, amt), note),
     picker, preview,
     h('button', { class: 'primary wide', onclick: submit }, '新增到試算表'));
+}
+
+/** 編輯模式：改某一筆支出的分類（Apps Script 會把整列搬到那個分類底下） */
+function sectionSelect(it, M) {
+  if (!M.sections.length) return null;
+  const sel = h('select', { class: 'mini', 'aria-label': '分類' }, M.sections.map((s, i) => h('option', { value: i }, '🏷️ ' + s.name)));
+  const cur = M.sections.findIndex((s) => s.r === it.secR);
+  sel.value = String(cur);
+  sel.addEventListener('change', () => {
+    const s = M.sections[+sel.value];
+    if (!s || s.r === it.secR) return;
+    queueOps([{ op: 'moveRow', sheet: '記帳', row: it.r + 1, col: 2, old: it.item.v,
+      startRow: s.r + 2, endRow: s.end != null ? s.end + 1 : undefined, checkCols: [2] }], { now: true, reload: true });
+    toast(`「${it.item.v}」移到「${s.name}」中…`);
+  });
+  return sel;
 }
 
 /** 編輯模式：改分類名稱（就是試算表 A 欄那格標題，小計公式照位置算，不受影響） */
