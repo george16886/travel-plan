@@ -6,7 +6,7 @@
   <a href="#從範本開始做自己的旅行網頁"><img alt="做自己的旅行網頁" src="https://img.shields.io/badge/%F0%9F%A7%B3%20%E5%81%9A%E8%87%AA%E5%B7%B1%E7%9A%84%E6%97%85%E8%A1%8C%E7%B6%B2%E9%A0%81-1f9d6b?style=for-the-badge"></a>
 </p>
 <p align="center">
-  <img alt="日期範圍" src="https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fgeorge16886.github.io%2Ftravel-plan%2Fdata%2Fbadge-range.json">
+  <a href="https://george16886.github.io/travel-plan/#plan/all"><img alt="日期範圍" src="https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fgeorge16886.github.io%2Ftravel-plan%2Fdata%2Fbadge-range.json"></a>
   <img alt="倒數天數" src="https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fgeorge16886.github.io%2Ftravel-plan%2Fdata%2Fbadge-countdown.json">
 </p>
 
