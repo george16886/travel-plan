@@ -1921,6 +1921,42 @@ function addPhraseForm() {
 
 /* ---------- 版面 ---------- */
 
+/* ---------- 加到主畫面 ---------- */
+
+let installEvt = null; // Android / 電腦版 Chrome 的安裝事件（按按鈕時跳出系統安裝視窗）
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (state.data) renderHeader(); });
+window.addEventListener('appinstalled', () => { installEvt = null; if (state.data) renderHeader(); });
+const UA = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(UA);
+const inAppBrowser = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(UA);
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+function installBtn() {
+  if (isStandalone()) return null;
+  if (!installEvt && !isIOS && !isAndroid) return null; // 電腦版只有能安裝時才顯示
+  return h('button', { class: 'help-btn install-btn', onclick: install }, '📲 加到主畫面');
+}
+
+async function install() {
+  if (installEvt) {
+    // Android / 電腦版 Chrome：直接跳出系統安裝視窗；被瀏覽器拒絕就改顯示步驟說明
+    try {
+      await installEvt.prompt();
+      await installEvt.userChoice.catch(() => null);
+      installEvt = null;
+      renderHeader();
+      return;
+    } catch { installEvt = null; }
+  }
+  let text;
+  if (inAppBrowser) text = '這個 App 裡的瀏覽器不能加到主畫面。\n\n① 按右下角（或右上角）的「⋯」\n② 選「用預設瀏覽器開啟」\n③ 打開後再按一次「📲 加到主畫面」';
+  else if (isIOS && /CriOS|FxiOS|EdgiOS/.test(UA)) text = '① 按網址列右邊的「分享」按鈕\n② 往下滑，選「加入主畫面」\n③ 按「新增」';
+  else if (isIOS) text = '① 按畫面下方（或網址列旁）的「分享」按鈕 ⬆️\n② 往下滑，選「加入主畫面」➕\n③ 按右上角「新增」';
+  else text = '① 按右上角的「⋮」\n② 選「加到主畫面」或「安裝應用程式」\n③ 按「新增」或「安裝」';
+  await uiDialog({ title: '📲 加到主畫面', text: text + '\n\n之後從主畫面打開，用起來就像 App。', ok: '知道了', cancel: '' });
+}
+
 const helpBtn = () => h('a', { class: 'help-btn', href: 'help.html' }, '📖 使用說明');
 
 function renderHeader() {
@@ -1947,8 +1983,8 @@ function renderHeader() {
     const count = h('button', { class: 'badge range-btn', title: '看今天卡片', onclick: () => {
       state.view = 'money'; history.replaceState(null, '', '#money'); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
     } }, left > 0 ? ico('plane') : null, badge);
-    sub.replaceChildren(h('span', { class: 'sub-row' }, range, count, helpBtn()));
-  } else sub.replaceChildren(helpBtn());
+    sub.replaceChildren(h('span', { class: 'sub-row' }, range, count, helpBtn(), installBtn()));
+  } else sub.replaceChildren(h('span', { class: 'sub-row' }, helpBtn(), installBtn()));
   const st = document.getElementById('status');
   const t = new Date(d.source === 'live' && state.syncedAt ? state.syncedAt : d.updated);
   const when = isNaN(t) ? '' : `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
