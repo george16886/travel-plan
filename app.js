@@ -326,6 +326,7 @@ async function load(force, quiet, auto) {
       const res = await fetch(CFG.APPS_SCRIPT_URL, { cache: 'no-store' });
       data = await res.json();
       if (!data?.sheets) data = null;
+      else state.syncedAt = Date.now(); // 這支手機最後一次成功跟試算表同步的時間（左上角顯示）
     } catch (e) { console.warn('Apps Script 讀取失敗', e); }
   }
   const snap = await snapP;
@@ -474,7 +475,9 @@ async function flush() {
     setSaveState('✓ 已儲存');
     delete j.ok; delete j.results; delete j.conflicts;
     state.data = mergeLinks(j, state.snapshot);
+    state.syncedAt = Date.now();
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(j)); } catch {}
+    renderHeader();
     if (reload || conflicts.length || errs.length) safeRender();
   } catch (e) {
     setSaveState('⚠ 儲存失敗');
@@ -1947,7 +1950,7 @@ function renderHeader() {
     sub.replaceChildren(h('span', { class: 'sub-row' }, range, count, helpBtn()));
   } else sub.replaceChildren(helpBtn());
   const st = document.getElementById('status');
-  const t = new Date(d.updated);
+  const t = new Date(d.source === 'live' && state.syncedAt ? state.syncedAt : d.updated);
   const when = isNaN(t) ? '' : `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
   st.textContent = d.source === 'live' ? `● 即時同步 ${when}` : `○ 快照 ${when}`;
   st.className = 'status ' + (d.source === 'live' ? 'live' : '');
