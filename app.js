@@ -10,8 +10,8 @@ const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 
 const state = {
   data: null,
-  view: (location.hash.slice(1) || 'money'), // 首頁是記帳
-  day: null, // 目前選的日期欄（0 起算），'all' 表示總覽
+  view: (location.hash.slice(1).split('/')[0] || 'money'), // 首頁是記帳；#plan/all 直接開行程總覽
+  day: location.hash === '#plan/all' ? 'all' : null, // 目前選的日期欄（0 起算），'all' 表示總覽
   edit: false,
   placeFilter: { q: '', kind: 'all', region: 'all', day: 'all', onlyPlanned: false },
   weather: {},

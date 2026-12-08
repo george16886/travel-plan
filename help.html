@@ -17,8 +17,9 @@
     header h1 { margin: 0 0 6px; font-size: 1.5rem; line-height: 1.35; }
     header p { margin: 0; opacity: 0.9; }
     header .count { margin-top: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-    header .range { display: inline-flex; align-items: center; gap: 6px; }
-    header .range .ico { width: 1.3em; height: 1.3em; }
+    header .range { color: #fff; text-decoration: none; }
+    header .range:hover { background: rgba(255, 255, 255, 0.28); }
+    header .range:active { transform: scale(0.96); }
     header .count[hidden] { display: none; }
     .badge { display: inline-flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.18); border-radius: 999px; padding: 1px 12px; font-weight: 700; }
     .badge .ico { width: 1.2em; height: 1.2em; }
@@ -244,7 +245,7 @@
         // 和網站頁首一樣：日期範圍一行，倒數一行
         var first = days[0], last = days[days.length - 1];
         var md = function (d) { return (d.getMonth() + 1) + '/' + d.getDate(); };
-        el.innerHTML = '<span class="range"><span class="ico" data-ico="cal"></span></span>' +
+        el.innerHTML = '<a class="badge range" href="./#plan/all" title="看行程總覽"><span class="ico" data-ico="cal"></span></a>' +
           '<span class="badge">' + (left > 0 ? '<span class="ico" data-ico="plane"></span>' : '') + '</span>';
         el.firstChild.appendChild(document.createTextNode(first.getFullYear() + '/' + md(first) + ' – ' + md(last) + '・' + days.length + ' 天'));
         el.lastChild.appendChild(document.createTextNode(text));
