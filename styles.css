@@ -394,3 +394,13 @@ button.btn { border: 0; cursor: pointer; }
 .nearby-list li:last-child { border-bottom: 0; }
 .nearby-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .nearby .map-btn { width: 30px; height: 30px; }
+.day-pick { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.day-pick-btn {
+  width: 100%; text-align: left; border: 1px solid var(--ice-2); background: #fff; border-radius: 12px;
+  padding: 10px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+}
+.day-pick-btn b { color: var(--navy); min-width: 84px; }
+.day-pick-btn .muted { flex: 1; font-size: 0.85rem; }
+.day-pick-btn.near { border-color: #b9d3f0; background: #f6faff; }
+.day-pick-btn.done { opacity: 0.6; cursor: default; }
+.day-pick-btn:not(:disabled):hover { border-color: var(--accent); }

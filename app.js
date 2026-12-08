@@ -1094,17 +1094,13 @@ function renderPlaces() {
         h('a', { class: 'btn', href: isMapLink(p.name.l) ? p.name.l : mapUrl(p.addr?.v || p.local?.v || p.name.v), target: '_blank', rel: 'noopener' }, '📍 地圖'),
         h('a', { class: 'btn', href: 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(p.addr?.v || p.local?.v || p.name.v), target: '_blank', rel: 'noopener' }, '🧭 導航'),
         h('button', { class: 'btn', onclick: () => showOnMap(p) }, '🗺️ 地圖上看'),
-        sel && !plannedOn(p, sel) && rPlan >= 0 && !state.edit ? h('button', { class: 'btn add-day', onclick: () => {
-          if (!ensureToken()) return;
-          queueOps([{ op: 'append', sheet: '行程表', col: sel.c + 1, startRow: rPlan + 2, v: p.name.v, l: p.name.l || undefined }], { now: true, reload: true });
-          toast(`已把「${p.name.v}」排進 ${md(sel.date)}`);
-        } }, `＋ 排入 ${md(sel.date)}`) : null,
-        state.edit ? addToDay(p, days, rPlan) : null,
+        rPlan >= 0 ? h('button', { class: 'btn add-day', onclick: () => { state.addPlace = placeKey(p); render(); } }, '＋ 加入行程') : null,
         state.edit ? h('button', { class: 'del', title: '刪除這筆', onclick: () => {
           if (!confirm(`從「${p.sheet}」刪除「${p.name.v}」？`)) return;
           queueOps([{ op: 'deleteRow', sheet: p.sheet, row: p.r + 1, col: p.C.name + 1, old: p.name.v }], { now: true, reload: true });
         } }, '✕') : null)))) : emptyHint('找不到符合的美食或景點 😭'),
     state.edit ? addPlaceForm(groups) : null,
+    state.addPlace ? addToPlanSheet(list.find((p) => placeKey(p) === state.addPlace), P, sel) : null,
   ];
 }
 
@@ -1124,16 +1120,30 @@ function inDayRegion(p, d) {
 }
 const shortRegion = (v) => v.replace(/北海道\s*/g, '').replace(/\s*->\s*/g, '→');
 
-function addToDay(p, days, rPlan) {
-  const sel = h('select', { class: 'mini' }, h('option', { value: '' }, '＋ 排入…'), days.map((d) => h('option', { value: d.c }, md(d.date))));
-  sel.addEventListener('change', () => {
-    if (!sel.value) return;
-    queueOps([{ op: 'append', sheet: '行程表', col: +sel.value + 1, startRow: rPlan + 2, v: p.name.v, l: p.name.l || undefined }], { now: true, reload: true });
-    toast(`已把「${p.name.v}」排進 ${md(days.find((d) => d.c === +sel.value).date)}`);
-    sel.value = '';
-  });
-  return sel;
+/** 「＋ 加入行程」：從下方彈出日期清單，點一天就把這個地點加進那天的行程 */
+function addToPlanSheet(p, P, sel) {
+  const close = () => { state.addPlace = null; document.body.classList.remove('sheet-open'); render(); };
+  if (!p) { state.addPlace = null; return null; }
+  document.body.classList.add('sheet-open');
+  const days = sel ? [sel, ...P.days.filter((d) => d !== sel)] : P.days;
+  return h('div', { class: 'sheet-backdrop', onclick: (e) => { if (e.target === e.currentTarget) close(); } },
+    h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': '加入行程' },
+      h('div', { class: 'sheet-head' }, h('h2', null, `把「${p.name.v}」加入行程`), h('button', { class: 'icon-close', onclick: close, 'aria-label': '關閉' }, '✕')),
+      h('ul', { class: 'day-pick' }, days.map((d) => {
+        const done = plannedOn(p, d);
+        const near = inDayRegion(p, d);
+        return h('li', null, h('button', { class: 'day-pick-btn' + (done ? ' done' : '') + (near ? ' near' : ''), disabled: done, onclick: () => {
+          if (!ensureToken()) return;
+          queueOps([{ op: 'append', sheet: '行程表', col: d.c + 1, startRow: P.rPlan + 2, v: p.name.v, l: p.name.l || undefined }], { now: true, reload: true });
+          toast(`已把「${p.name.v}」排進 ${md(d.date)}`);
+          close();
+        } },
+          h('b', null, `${md(d.date)}（${WEEK[d.date.getDay()]}）`),
+          h('span', { class: 'muted' }, [d.region?.v ? shortRegion(d.region.v) : '', d.theme?.v ? themeIcon(stripDone(d.theme.v)) + ' ' + d.theme.v : ''].filter(Boolean).join('・')),
+          done ? h('span', { class: 'pill planned' }, '✓ 已排入') : near ? h('span', { class: 'pill' }, '📍 同區域') : null));
+      }))));
 }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.addPlace) { state.addPlace = null; document.body.classList.remove('sheet-open'); render(); } });
 
 function addPlaceForm(groups) {
   const kind = h('select', null, ['吃', '景點'].map((s) => h('option', { value: s }, s)));
@@ -1525,7 +1535,7 @@ document.getElementById('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   state.view = b.dataset.view;
-  if (state.expenseOpen) { state.expenseOpen = false; document.body.classList.remove('sheet-open'); }
+  if (state.expenseOpen || state.addPlace) { state.expenseOpen = false; state.addPlace = null; document.body.classList.remove('sheet-open'); }
   history.replaceState(null, '', '#' + state.view);
   render();
   window.scrollTo({ top: 0 });
@@ -1541,7 +1551,7 @@ window.addEventListener('beforeunload', (e) => { if (queue.ops.length || queue.b
 // 自動更新：畫面開著時每隔 REFRESH_MINUTES 分鐘抓一次；切回這個分頁時超過 1 分鐘也會抓。
 // 編輯中、還有修改沒存完、或網頁在背景時都不抓。
 function autoRefresh(minMs) {
-  if (document.visibilityState !== 'visible' || state.edit || state.expenseOpen || queue.ops.length || queue.busy || !state.data) return;
+  if (document.visibilityState !== 'visible' || state.edit || state.expenseOpen || state.addPlace || queue.ops.length || queue.busy || !state.data) return;
   if (Date.now() - (load._last || 0) < minMs) return;
   load._last = Date.now();
   load(true, true, true).catch(() => {});
