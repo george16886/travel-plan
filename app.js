@@ -513,7 +513,7 @@ const stripDone = (v) => (v || '').replace(DONE_RE, '');
 function ensureToken() {
   if (!canEdit()) { toast('還沒設定 Apps Script 網址，請依 README 部署後再編輯', 4500); return false; }
   if (!localStorage.getItem(TOKEN_KEY)) {
-    const t = prompt('請輸入編輯密碼（Apps Script 指令碼屬性裡的 EDIT_TOKEN）');
+    const t = prompt('請輸入編輯密碼（跟揪團的人拿，輸入一次手機就會記住）');
     if (!t) return false;
     localStorage.setItem(TOKEN_KEY, t.trim());
   }
@@ -1747,6 +1747,7 @@ function renderNotes() {
     h('section', { class: 'card' }, h('h2', null, ico('chat'), '日常用語'),
       ph.length ? h('table', { class: 'phrases' }, h('tbody', null, ph.map((row, i) => h('tr', null, [0, 1, 2].map((c) => h('td', null, field(ref('日常用語', i + 1, c), { noLink: true }))))))) : emptyHint('試算表的「日常用語」分頁還是空的。'),
       state.edit ? addPhraseForm() : null),
+    h('a', { class: 'help-link', href: 'help.html' }, ico('chat'), '使用說明：記帳、導航、給司機看怎麼用 →'),
   ];
 }
 

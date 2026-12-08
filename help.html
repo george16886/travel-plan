@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16324f">
+  <title>使用說明｜❄️2026冬遊北海道</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    :root { --navy: #16324f; --navy-2: #24527a; --ice: #eef4fa; --ice-2: #dce8f3; --text: #1c2b3a; --muted: #6b7c8f; --accent: #2f80c9; --warm: #e2574c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: var(--ice); color: var(--text); line-height: 1.7; font-size: 16px; }
+    header { color: #fff; background: linear-gradient(160deg, #0f2740 0%, var(--navy) 45%, var(--navy-2) 100%);
+      padding: calc(22px + env(safe-area-inset-top, 0px)) 20px 26px; position: relative; overflow: hidden; }
+    header .wrap { max-width: 720px; margin: 0 auto; position: relative; padding-right: 64px; }
+    header h1 { margin: 0 0 6px; font-size: 1.5rem; line-height: 1.35; }
+    header p { margin: 0; opacity: 0.9; }
+    header .snowman { position: absolute; right: 0; bottom: -10px; width: 58px; height: 58px; }
+    main { max-width: 720px; margin: 0 auto; padding: 16px 14px 60px; }
+    .card { background: #fff; border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(22, 50, 79, 0.07); }
+    h2 { margin: 0 0 8px; font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
+    h3 { margin: 14px 0 4px; font-size: 1rem; }
+    ul, ol { margin: 6px 0; padding-left: 1.3em; }
+    li { margin: 3px 0; }
+    .ico { display: inline-block; width: 30px; height: 30px; flex: 0 0 auto; }
+    .ico svg { width: 100%; height: 100%; display: block; }
+    .go { display: block; text-align: center; background: var(--warm); color: #fff; text-decoration: none; font-weight: 700;
+      border-radius: 999px; padding: 12px; font-size: 1.05rem; margin: 10px 0 4px; box-shadow: 0 4px 12px rgba(226, 87, 76, 0.3); }
+    .url { text-align: center; font-size: 0.85rem; color: var(--muted); word-break: break-all; }
+    .tip { background: #fff8e1; border-radius: 12px; padding: 10px 12px; margin: 10px 0 0; font-size: 0.93rem; }
+    .warn { background: #fdeceb; }
+    .key { display: inline-block; background: var(--ice); border: 1px solid var(--ice-2); border-radius: 8px; padding: 0 7px; font-size: 0.9em; white-space: nowrap; }
+    .toc { display: flex; flex-wrap: wrap; gap: 6px; }
+    .toc a { background: var(--ice); color: var(--navy); text-decoration: none; border-radius: 999px; padding: 3px 12px; font-size: 0.9rem; }
+    footer { text-align: center; color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>❄️ 北海道行程網頁<br>使用說明</h1>
+      <p>行程、記帳、美食、行李，全部在一個網頁裡</p>
+      <span class="snowman" data-ico="snowman"></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2><span class="ico" data-ico="pin"></span>先打開網頁</h2>
+      <a class="go" href="./">打開行程網頁 →</a>
+      <p class="url">george16886.github.io/travel-plan</p>
+      <h3>加到手機主畫面，用起來像 App</h3>
+      <ul>
+        <li><b>iPhone</b>：用 Safari 打開 → 下方 <span class="key">分享</span> → <span class="key">加入主畫面</span></li>
+        <li><b>Android</b>：用 Chrome 打開 → 右上 <span class="key">⋮</span> → <span class="key">加到主畫面</span></li>
+      </ul>
+      <p class="tip">💡 從 LINE 點開的話，先按右下角（或右上角 ⋯）選「用預設瀏覽器開啟」，才能加到主畫面。</p>
+    </section>
+
+    <section class="card">
+      <h2>📖 目錄</h2>
+      <nav class="toc">
+        <a href="#money">記帳</a><a href="#today">今天卡片</a><a href="#plan">行程</a><a href="#places">美食景點</a>
+        <a href="#pack">行李</a><a href="#notes">備註</a><a href="#edit">修改資料</a><a href="#faq">常見問題</a>
+      </nav>
+    </section>
+
+    <section class="card" id="money">
+      <h2><span class="ico" data-ico="piggy"></span>記帳（首頁）</h2>
+      <h3>第一步：選「我是…」</h3>
+      <p>在記帳總覽左上角選自己的名字。之後記帳時付款人會自動帶入你，也會直接告訴你「要付多少」或「要收多少」。</p>
+      <h3>記一筆</h3>
+      <ol>
+        <li>按右下角紅色的 <span class="key">＋ 記一筆</span></li>
+        <li>填項目、金額。付日圓就把幣別切成 <b>JPY</b>，會自動用今天的匯率換成台幣</li>
+        <li>選誰付的、分類、日期</li>
+        <li><b>分攤</b>：預設大家平分；只有部分人要分，就把不用分的人點掉</li>
+        <li>按 <span class="key">新增到試算表</span> 就完成了</li>
+      </ol>
+      <h3>看結算、分享到 LINE</h3>
+      <p>總覽會算好每個人已付、應付、差額，還有「誰該給誰多少」的結算建議。按 <span class="key">📤 分享結算</span> 可以直接傳到 LINE 群組。</p>
+      <h3>日圓換算</h3>
+      <p>想知道某個東西台幣多少，在「日圓換算」輸入日圓金額就好。匯率會自動更新；想用刷卡的實際匯率，可以按 <span class="key">改匯率</span>。</p>
+    </section>
+
+    <section class="card" id="today">
+      <h2><span class="ico" data-ico="cal"></span>今天卡片（旅途中最好用）</h2>
+      <p>出發前會顯示倒數天數。旅行期間，記帳首頁最上面會出現「今天」：</p>
+      <ul>
+        <li>今天的天氣、日出日落時間</li>
+        <li><b>下一站</b>：按 <span class="key">🧭 導航</span> 直接開 Google 地圖</li>
+        <li>今天的行程清單，去過就打勾</li>
+        <li><b>今晚住宿</b>：按 <span class="key">🏠 回住宿</span> 導航回去</li>
+      </ul>
+      <h3>🚕 給司機看</h3>
+      <p>搭計程車時按 <span class="key">🚕</span>，畫面會用超大字顯示日文地名、地址和「ここまでお願いします（請載我到這裡）」，直接把手機拿給司機看就好。</p>
+    </section>
+
+    <section class="card" id="plan">
+      <h2><span class="ico" data-ico="map"></span>行程</h2>
+      <ul>
+        <li>上方點日期切換每一天；<b>總覽</b>可以看全部天數和一張大地圖</li>
+        <li>每天有天氣、日出日落、當天行程、<b>今日地圖</b>（照順序連成路線）</li>
+        <li>按 <span class="key">Google 地圖看整條路線</span> 可以直接導航整天的路線</li>
+        <li>住宿卡片有地址、人數、價格，也能按 📍 導航或 🚕 給司機看</li>
+        <li>下方會列出<b>附近的美食景點</b>，按 <span class="key">＋ 排入</span> 就加進當天行程</li>
+      </ul>
+    </section>
+
+    <section class="card" id="places">
+      <h2><span class="ico" data-ico="onigiri"></span>美食景點</h2>
+      <ul>
+        <li>可以搜尋，也可以用日期、吃／景點、地區篩選，地圖會跟著變</li>
+        <li>每張卡片都有 <span class="key">地圖</span> <span class="key">導航</span> <span class="key">地圖上看</span> <span class="key">🚕 給司機看</span></li>
+        <li>想去某家店：按 <span class="key">＋ 加入行程</span>，選一天就排進去了</li>
+      </ul>
+    </section>
+
+    <section class="card" id="pack">
+      <h2><span class="ico" data-ico="suitcase"></span>行李</h2>
+      <ul>
+        <li>收好一樣就打勾，上方會顯示進度</li>
+        <li><b>打勾只存在你自己的手機</b>，每個人各自勾自己的，不會互相影響</li>
+        <li>想到要帶的東西，在分類下面的「新增物品」輸入就好（這個會加到共用清單）</li>
+      </ul>
+    </section>
+
+    <section class="card" id="notes">
+      <h2><span class="ico" data-ico="memo"></span>備註</h2>
+      <p>租車、雪票之類的提醒和連結，還有日常用語。</p>
+    </section>
+
+    <section class="card" id="edit">
+      <h2>✏️ 修改資料</h2>
+      <p>網頁上的資料都來自我們共用的 Google 試算表，在網頁上改，就會直接存回試算表，大家都看得到。</p>
+      <ul>
+        <li><b>第一次</b>記帳、打勾或新增東西時，會要你輸入<b>編輯密碼</b>（跟揪團的人拿），輸入一次手機就會記住</li>
+        <li>按右上角 <span class="key">✏️</span> 進入編輯模式，可以改文字、改金額、刪除記帳、調整行程順序；改完按 <span class="key">完成</span></li>
+        <li>修改會自動儲存，不用另外按存檔</li>
+      </ul>
+      <p class="tip warn">🔒 這個網頁知道網址的人都看得到，請<b>不要</b>把護照號碼、訂位代號、電話、信用卡資料寫進去；編輯密碼也不要傳給團外的人。</p>
+    </section>
+
+    <section class="card" id="faq">
+      <h2><span class="ico" data-ico="chat"></span>常見問題</h2>
+      <h3>別人改了，我這邊怎麼沒變？</h3>
+      <p>網頁每 3 分鐘會自動更新。急著看就按右上角 <span class="key">⟳</span> 重新整理。</p>
+      <h3>畫面怪怪的、看起來是舊的？</h3>
+      <p>把網頁完全關掉再打開。</p>
+      <h3>沒有網路可以用嗎？</h3>
+      <p>可以看上次打開時的資料，但記帳和修改要等有網路才會存進去。</p>
+      <h3>記錯帳了怎麼辦？</h3>
+      <p>按右上角 ✏️ 進入編輯模式，直接改金額，或按紅色 ✕ 刪掉那筆。</p>
+      <h3>天氣怎麼沒顯示？</h3>
+      <p>天氣預報只有未來兩週，出發前兩週左右才會出現。</p>
+    </section>
+
+    <footer>祝大家玩得開心 ⛄❄️</footer>
+  </main>
+
+  <script src="icons.js"></script>
+  <script>
+    document.querySelectorAll('[data-ico]').forEach(function (el) { el.innerHTML = (window.ICONS || {})[el.dataset.ico] || ''; });
+  </script>
+</body>
+</html>
