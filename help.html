@@ -246,7 +246,7 @@
         var first = days[0], last = days[days.length - 1];
         var md = function (d) { return (d.getMonth() + 1) + '/' + d.getDate(); };
         el.innerHTML = '<a class="badge range" href="./#plan/all" title="看行程總覽"><span class="ico" data-ico="cal"></span></a>' +
-          '<span class="badge">' + (left > 0 ? '<span class="ico" data-ico="plane"></span>' : '') + '</span>';
+          '<a class="badge range" href="./#money" title="看今天卡片">' + (left > 0 ? '<span class="ico" data-ico="plane"></span>' : '') + '</a>';
         el.firstChild.appendChild(document.createTextNode(first.getFullYear() + '/' + md(first) + ' – ' + md(last) + '・' + days.length + ' 天'));
         el.lastChild.appendChild(document.createTextNode(text));
         el.querySelectorAll('[data-ico]').forEach(function (ic) { ic.innerHTML = (window.ICONS || {})[ic.dataset.ico] || ''; });

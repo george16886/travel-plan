@@ -1786,7 +1786,11 @@ function renderHeader() {
     const range = h('button', { class: 'badge range-btn', title: '看行程總覽', onclick: () => {
       state.view = 'plan'; state.day = 'all'; history.replaceState(null, '', '#plan'); render(); window.scrollTo({ top: 0 });
     } }, ico('cal'), `${first.getFullYear()}/${md(first)} – ${md(last)}・${days.length} 天`);
-    sub.replaceChildren(h('span', { class: 'sub-row' }, range, h('span', { class: 'badge' }, left > 0 ? ico('plane') : null, badge), helpBtn()));
+    // 倒數按鈕：回首頁（記帳）最上面的今天卡片
+    const count = h('button', { class: 'badge range-btn', title: '看今天卡片', onclick: () => {
+      state.view = 'money'; history.replaceState(null, '', '#money'); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    } }, left > 0 ? ico('plane') : null, badge);
+    sub.replaceChildren(h('span', { class: 'sub-row' }, range, count, helpBtn()));
   } else sub.replaceChildren(helpBtn());
   const st = document.getElementById('status');
   const t = new Date(d.updated);
