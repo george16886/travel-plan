@@ -264,7 +264,7 @@ function parseMoney() {
     const split = ref(S, r, splitCol);
     const date = ref(S, r, dateCol);
     items.push({
-      r, sec: sec?.name || '',
+      r, sec: sec?.name || '', secR: sec?.r ?? -1,
       item: ref(S, r, 1), paid, note: ref(S, r, noteCol), split, date,
       d: parseDate(date.v),
       total: paid.reduce((s, p) => s + num(p.v), 0),
@@ -1057,17 +1057,19 @@ function renderMoney() {
     }));
   } else {
     const secs = M.sections.length ? M.sections : [{ name: '' }];
-    groups = secs.map((s) => ({ title: s.name || '支出', items: M.items.filter((it) => it.sec === s.name).sort((a, b) => (a.d || 0) - (b.d || 0)) }));
+    groups = secs.map((s) => ({ title: s.name || '支出', sec: s.r !== undefined ? s : null, items: M.items.filter((it) => it.secR === (s.r ?? -1)).sort((a, b) => (a.d || 0) - (b.d || 0)) }));
   }
   const addSecBtn = mode === 'cat' ? h('button', { class: 'add-sec', onclick: () => addSectionPrompt(M.sections) }, '＋ 新增分類') : null;
   const lists = groups.map((g) => h('section', { class: 'card' },
-    h('h2', null, g.title, h('small', { class: 'muted' }, `  NT$ ${fmtMoney(g.items.reduce((s, it) => s + it.total, 0))}`)),
+    h('h2', { class: 'group-title' }, state.edit && g.sec ? sectionNameInput(g.sec, M) : g.title,
+      h('small', { class: 'muted' }, `  NT$ ${fmtMoney(g.items.reduce((s, it) => s + it.total, 0))}`)),
     g.items.length ? h('ul', { class: 'expenses' }, g.items.map((it) => expenseRow(it, M, mode))) : h('p', { class: 'muted' }, '還沒有支出')));
   if (addSecBtn) lists.push(addSecBtn);
 
   const bySec = M.sections.length ? M.sections : [{ name: '', r: M.start - 1, end: null }];
   const fab = h('button', { class: 'fab', onclick: () => openExpense(true), 'aria-label': '新增記帳' }, '＋ 記一筆');
-  return [summary, converterCard(), h('div', { class: 'list-head' }, h('b', null, '支出明細'), toggle), ...lists, fab,
+  const hint = state.edit && mode === 'date' ? h('p', { class: 'muted edit-hint' }, '💡 切到「🏷️ 依分類」可以改分類名稱') : null;
+  return [summary, converterCard(), h('div', { class: 'list-head' }, h('b', null, '支出明細'), toggle), hint, ...lists, fab,
     state.expenseOpen ? expenseSheet(addExpenseForm(M, bySec)) : null];
 }
 
@@ -1200,6 +1202,24 @@ function addExpenseForm(M, secs) {
     h('div', { class: 'form-grid' }, date, sec, item, payer, h('div', { class: 'amt-row' }, cur, amt), note),
     picker, preview,
     h('button', { class: 'primary wide', onclick: submit }, '新增到試算表'));
+}
+
+/** 編輯模式：改分類名稱（就是試算表 A 欄那格標題，小計公式照位置算，不受影響） */
+function sectionNameInput(sec, M) {
+  const rf = ref('記帳', sec.r, 0);
+  const input = h('input', { class: 'in sec-name', 'aria-label': '分類名稱' });
+  input.value = rf.v;
+  input.addEventListener('change', () => {
+    const v = input.value.trim();
+    if (!v) { toast('分類名稱不能是空的'); input.value = rf.v; return; }
+    if (parseDate(v)) { toast('分類名稱不能是日期'); input.value = rf.v; return; }
+    if (v !== rf.v && M.sections.some((s) => s !== sec && s.name === v)) { toast(`已經有「${v}」這個分類`); input.value = rf.v; return; }
+    if (!ensureToken()) { input.value = rf.v; return; }
+    saveCell(rf, v);
+    if (state.expenseDraft?.sec === sec.name) state.expenseDraft.sec = v;
+    safeRender();
+  });
+  return input;
 }
 
 /** 新增記帳分類：寫進試算表最後面，Apps Script 會一併更新各分類的小計公式 */
