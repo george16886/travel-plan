@@ -231,7 +231,6 @@ function parseMoney() {
   const totalCol = head.findIndex((x) => (x?.v || '').toUpperCase() === 'TOTAL');
   const people = [];
   head.forEach((x, c) => { if (x && c !== totalCol && c > 1 && (totalCol < 0 || c < totalCol)) people.push({ name: x.v, c }); });
-  const names = people.map((p) => p.name);
   const noteCol = totalCol >= 0 ? totalCol : (people.at(-1)?.c ?? 5) + 2;
 
   // 「item」那一列是支出的標題列；日期放 A 欄，分攤對象放標題寫著「分攤」的欄（沒有就用備註右邊那欄）
@@ -240,13 +239,18 @@ function parseMoney() {
   const hr = start - 1;
   const dateCol = 0;
   let splitCol = (rows[hr] || []).findIndex((x) => (x?.v || '').trim() === '分攤');
+  // 分攤欄可能放在成員和 TOTAL 中間（例如 G 欄），不能被當成成員
+  if (splitCol >= 0) { const k = people.findIndex((p) => p.c === splitCol); if (k >= 0) people.splice(k, 1); }
+  const lastP = people.at(-1)?.c ?? 5;
+  const defaultSplit = lastP + 1 < noteCol && !head[lastP + 1] ? lastP + 1 : noteCol + 1;
   const needHeaders = [];
   if (!rows[hr]?.[dateCol]) needHeaders.push({ op: 'set', sheet: S, row: hr + 1, col: dateCol + 1, v: '日期', old: '' });
   if (splitCol < 0) {
-    splitCol = noteCol + 1;
+    splitCol = defaultSplit;
     needHeaders.push({ op: 'set', sheet: S, row: hr + 1, col: splitCol + 1, v: '分攤', old: rows[hr]?.[splitCol]?.v || '' });
   }
 
+  const names = people.map((p) => p.name);
   const sections = [];
   const items = [];
   let sec = null;

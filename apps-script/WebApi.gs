@@ -250,7 +250,8 @@ function json_(obj) {
  * 【只需執行一次】把「記帳」分頁第 2～4 列的公式改成依實際分攤計算。
  * 在 Apps Script 編輯器上方的函式選單選 setupExpenseSplit，按「執行」。
  *
- *  第 2 列（應付）：每個人依 I 欄「分攤」計算該付多少；分攤欄空白 = 全員平分
+ *  第 2 列（應付）：每個人依「分攤」欄（最後一位成員右邊，例如 G 欄）計算該付多少；空白 = 全員平分
+ *  分攤欄如果還在別的地方（例如 I 欄），會自動搬過來。之後移動了標題列，再執行一次即可。
  *  第 3 列（已付）：不變
  *  第 4 列（差額）：已付 − 自己的應付
  * 執行完會在「執行記錄」顯示驗算結果。
@@ -272,7 +273,24 @@ function setupExpenseSplit() {
   for (var r = 0; r < colB.length; r++) if (colB[r][0].trim().toLowerCase() === 'item') { headRow = r + 1; break; }
   if (!headRow) throw new Error('B 欄找不到 item 標題列');
   var hdr = sh.getRange(headRow, 1, 1, Math.max(lastCol, totalCol + 1)).getDisplayValues()[0];
-  var splitCol = hdr.findIndex(function (x) { return x.trim() === '分攤'; }) + 1 || totalCol + 1;
+  // 分攤欄放在最後一位成員右邊（例如 G 欄）；那欄被占用時才放 TOTAL 右邊
+  var lastRow = sh.getLastRow();
+  var want = people[people.length - 1] + 1;
+  var wantFree = want < totalCol && !head[want - 1].trim();
+  var splitCol = hdr.findIndex(function (x) { return x.trim() === '分攤'; }) + 1;
+  if (wantFree && splitCol && splitCol !== want) {
+    var target = sh.getRange(headRow, want, lastRow - headRow + 1, 1);
+    var empty = target.getDisplayValues().every(function (r) { return r[0] === ''; });
+    if (empty) {
+      // 和「剪下 → 貼上」一樣，引用這一欄的公式會自動跟著改
+      sh.getRange(headRow, splitCol, lastRow - headRow + 1, 1).moveTo(target);
+      Logger.log('分攤欄已從 ' + columnLetter_(splitCol) + ' 欄移到 ' + columnLetter_(want) + ' 欄');
+      splitCol = want;
+    } else {
+      Logger.log('⚠️ ' + columnLetter_(want) + ' 欄已經有資料，分攤欄留在 ' + columnLetter_(splitCol) + ' 欄');
+    }
+  }
+  if (!splitCol) splitCol = wantFree ? want : totalCol + 1;
   if (!sh.getRange(headRow, 1).getDisplayValue()) sh.getRange(headRow, 1).setValue('日期');
   if (!sh.getRange(headRow, splitCol).getDisplayValue()) sh.getRange(headRow, splitCol).setValue('分攤');
 
@@ -298,7 +316,7 @@ function setupExpenseSplit() {
   SpreadsheetApp.flush();
 
   // 驗算：用程式算一次，和公式結果比對
-  var n = sh.getLastRow() - first + 1;
+  var n = lastRow - first + 1;
   var vals = sh.getRange(first, 1, n, Math.max(lastCol, splitCol)).getValues();
   var names = people.map(function (c) { return head[c - 1].trim().toLowerCase(); });
   var owed = people.map(function () { return 0; });
