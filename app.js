@@ -881,7 +881,7 @@ function renderOverview(P) {
       const from = days.find((d) => d.c === s.s), to = days.find((d) => d.c === s.e);
       const nights = s.e - s.s + 1;
       return h('div', { class: 'stay-row' },
-        h('div', { class: 'stay-dates' }, from && to ? `${md(from.date)} – ${md(new Date(+to.date + 864e5))}` : '', h('small', null, `${nights} 晚`)),
+        h('div', { class: 'stay-dates' }, from && to ? h('span', null, `${md(from.date)}–${md(new Date(+to.date + 864e5))}`) : '', h('small', null, `${nights} 晚`)),
         h('div', { class: 'stay-main' }, field(s.name, { cls: 'strong' }), h('div', { class: 'muted' }, field(s.addr)), s.price?.v ? h('div', { class: 'muted' }, `NT$ ${fmtMoney(num(s.price.v))}`) : null),
         mapBtn(s.addr?.v || s.name.v, s.hotel?.l));
     })));
@@ -1523,12 +1523,34 @@ function renderPack() {
       h('div', { class: 'progress' }, h('div', { style: `width:${all.length ? (done / all.length) * 100 : 0}%` })),
       h('small', { class: 'muted' }, '勾選只存在這支手機上，不會改到試算表。')),
     h('div', { class: 'pack-grid' },
-      cats.map((c) => h('section', { class: 'card' }, h('h2', null, c.name),
+      cats.map((c) => h('section', { class: 'card' }, h('h2', null, state.edit ? packCatInput(c, cats) : c.name),
         h('ul', { class: 'checklist' }, c.items.map(item)),
         state.edit ? addItemForm((v) => queueOps([{ op: 'set', sheet: S, row: c.r + 1, col: nextEmpty(c.row, buyCol) + 1, v, old: '' }], { now: true, reload: true }), '新增物品') : null)),
       buyCol >= 0 ? h('section', { class: 'card' }, h('h2', null, buy.name), h('ul', { class: 'checklist' }, buy.items.map(item)),
-        state.edit ? addItemForm((v) => queueOps([{ op: 'append', sheet: S, col: buyCol + 1, startRow: 2, v }], { now: true, reload: true }), '新增要買的東西') : null) : null),
+        state.edit ? addItemForm((v) => queueOps([{ op: 'append', sheet: S, col: buyCol + 1, startRow: 2, v }], { now: true, reload: true }), '新增要買的東西') : null) : null,
+      state.edit ? h('button', { class: 'add-sec', onclick: () => {
+        const name = (prompt('新分類名稱，例如：滑雪裝備、3C') || '').trim();
+        if (!name) return;
+        if (cats.some((c) => c.name === name)) return toast(`已經有「${name}」這個分類`);
+        // 寫在 A 欄第一個空的列（接在現有分類後面）
+        queueOps([{ op: 'insert', sheet: S, startRow: 1, cols: { 1: { v: name } }, checkCols: [1] }], { now: true, reload: true });
+        toast(`新增分類「${name}」中…`);
+      } }, '＋ 新增分類') : null),
   ];
+}
+
+/** 編輯模式：改行李分類名稱（試算表 A 欄） */
+function packCatInput(c, cats) {
+  const rf = ref('物品', c.r, 0);
+  const input = h('input', { class: 'in sec-name', 'aria-label': '分類名稱' });
+  input.value = rf.v;
+  input.addEventListener('change', () => {
+    const v = input.value.trim();
+    if (!v) { toast('分類名稱不能是空的'); input.value = rf.v; return; }
+    if (v !== rf.v && cats.some((x) => x !== c && x.name === v)) { toast(`已經有「${v}」這個分類`); input.value = rf.v; return; }
+    saveCell(rf, v);
+  });
+  return input;
 }
 
 /* ---------- 頁面：備註 ---------- */
