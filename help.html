@@ -16,7 +16,9 @@
     header .wrap { max-width: 720px; margin: 0 auto; position: relative; padding-right: 64px; }
     header h1 { margin: 0 0 6px; font-size: 1.5rem; line-height: 1.35; }
     header p { margin: 0; opacity: 0.9; }
-    header .count { margin-top: 10px; }
+    header .count { margin-top: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+    header .range { display: inline-flex; align-items: center; gap: 6px; }
+    header .range .ico { width: 1.3em; height: 1.3em; }
     header .count[hidden] { display: none; }
     .badge { display: inline-flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.18); border-radius: 999px; padding: 1px 12px; font-weight: 700; }
     .badge .ico { width: 1.2em; height: 1.2em; }
@@ -239,10 +241,14 @@
         var left = Math.round((days[0] - today) / 864e5);
         var n = Math.round((today - days[0]) / 864e5) + 1;
         var text = left > 0 ? '倒數 ' + left + ' 天' : n <= days.length ? '旅途第 ' + n + ' 天' : '旅程結束，下次見 👋';
-        el.innerHTML = '<span class="badge">' + (left > 0 ? '<span class="ico" data-ico="plane"></span>' : '') + '</span>';
-        el.firstChild.appendChild(document.createTextNode(text));
-        var ic = el.querySelector('[data-ico]');
-        if (ic) ic.innerHTML = (window.ICONS || {}).plane || '';
+        // 和網站頁首一樣：日期範圍一行，倒數一行
+        var first = days[0], last = days[days.length - 1];
+        var md = function (d) { return (d.getMonth() + 1) + '/' + d.getDate(); };
+        el.innerHTML = '<span class="range"><span class="ico" data-ico="cal"></span></span>' +
+          '<span class="badge">' + (left > 0 ? '<span class="ico" data-ico="plane"></span>' : '') + '</span>';
+        el.firstChild.appendChild(document.createTextNode(first.getFullYear() + '/' + md(first) + ' – ' + md(last) + '・' + days.length + ' 天'));
+        el.lastChild.appendChild(document.createTextNode(text));
+        el.querySelectorAll('[data-ico]').forEach(function (ic) { ic.innerHTML = (window.ICONS || {})[ic.dataset.ico] || ''; });
         el.hidden = false;
       }
       try { show(JSON.parse(localStorage.getItem('trip-data-v1') || 'null')); } catch (e) {}
