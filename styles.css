@@ -437,7 +437,6 @@ button.btn { border: 0; cursor: pointer; }
 .today-head b { color: var(--navy); font-size: 1.05rem; }
 .today-w { display: flex; align-items: center; gap: 4px; font-size: 1.4rem; }
 .today-w b { font-size: 1rem; }
-.today-sun { margin: 6px 0 8px; font-size: 0.85rem; }
 .today-next { background: #fff; border: 1px solid var(--ice-2); border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
 .today-row { display: flex; gap: 8px; align-items: center; }
 .today-row > b, .today-row > div { flex: 1; min-width: 0; }
@@ -446,7 +445,16 @@ button.btn { border: 0; cursor: pointer; }
 .today-items li.done label { color: var(--muted); text-decoration: line-through; }
 .today-items input { accent-color: var(--good); }
 .today-stay { border-top: 1px solid var(--ice); padding-top: 10px; margin-top: 4px; }
-.sun-line { margin-top: 8px; font-size: 0.85rem; }
+.sun-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.sun-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 8px; border-radius: 999px; border: 1px solid transparent; }
+.sun-ic { font-size: 1.15rem; line-height: 1; }
+.sun-tx { display: flex; flex-direction: column; line-height: 1.15; }
+.sun-tx small { font-size: 0.68rem; opacity: 0.75; }
+.sun-tx b { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.sun-chip.rise { background: linear-gradient(135deg, #fff4e0, #ffe3c2); border-color: #f6d3a4; color: #8a4b0f; }
+.sun-chip.set { background: linear-gradient(135deg, #ffe6ea, #e9defa); border-color: #e7c9d9; color: #6b3566; }
+.sun-chip.len { background: var(--ice); border-color: var(--ice-2); color: var(--navy-2); }
+.sun-chip.snow { background: #eef7ff; border-color: #cfe6fb; color: var(--accent); }
 
 /* 記帳：我是誰、分享 */
 .summary-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }

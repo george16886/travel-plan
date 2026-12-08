@@ -851,13 +851,19 @@ function sunTimes(date, lat, lng) {
   const w = Math.acos(cw) / rad / 360;
   // 日本時間 = UTC+9（沒有夏令時間）
   const fmt = (J) => { const t = new Date((J - 2440587.5) * 864e5 + 9 * 3600e3); return `${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}`; };
-  return { rise: fmt(Jt - w), set: fmt(Jt + w) };
+  const mins = Math.round(w * 2 * 1440);
+  return { rise: fmt(Jt - w), set: fmt(Jt + w), day: `${Math.floor(mins / 60)} 小時 ${mins % 60} 分` };
 }
 function sunFor(d) {
   const p = placeOf(d.region?.v);
   return p ? sunTimes(d.date, p[1][0], p[1][1]) : null;
 }
-const sunLine = (d) => { const s = sunFor(d); return s ? `🌅 ${s.rise}　🌇 ${s.set}` : ''; };
+const sunChip = (cls, icon, label, val) => h('span', { class: `sun-chip ${cls}` },
+  h('span', { class: 'sun-ic' }, icon), h('span', { class: 'sun-tx' }, h('small', null, label), h('b', null, val)));
+function sunChips(s, extra) {
+  return s ? h('div', { class: 'sun-chips' },
+    sunChip('rise', '🌅', '日出', s.rise), sunChip('set', '🌇', '日落', s.set), sunChip('len', '☀️', '白天', s.day), extra || null) : null;
+}
 
 /* ---------- 我是誰（存在這支手機上） ---------- */
 
@@ -964,7 +970,7 @@ function todayCard() {
       h('div', null, h('b', null, `今天 ${md(d.date)}（${WEEK[d.date.getDay()]}）Day ${idx + 1}`),
         h('div', { class: 'muted' }, [d.theme?.v ? themeIcon(d.theme.v) + ' ' + d.theme.v : '', d.region?.v ? shortRegion(d.region.v) : ''].filter(Boolean).join('・'))),
       w ? h('div', { class: 'today-w' }, h('span', null, WMO[w.code] || '🌡️'), h('b', null, `${Math.round(w.min)}°/${Math.round(w.max)}°`)) : null),
-    sun ? h('div', { class: 'today-sun muted' }, `🌅 日出 ${sun.rise}　🌇 日落 ${sun.set}`, w?.snow ? `　❄️ 雪 ${w.snow}cm` : '') : null,
+    sunChips(sun, w?.snow ? sunChip('snow', '❄️', '降雪', `${w.snow} cm`) : null),
     next ? h('div', { class: 'today-next' },
       h('small', { class: 'muted' }, `下一站（還有 ${todo.length} 個）`),
       h('div', { class: 'today-row' }, h('b', null, nextTarget.name),
@@ -1081,7 +1087,7 @@ function renderDay(d, idx, P) {
       h('div', { class: 'big-date' }, h('b', null, md(d.date)), h('span', null, `星期${WEEK[d.date.getDay()]}・Day ${idx + 1}`)),
       w ? h('div', { class: 'weather', title: `${w.place} 天氣預報` }, h('span', { class: 'w-icon' }, WMO[w.code] || '🌡️'),
         h('div', null, h('b', null, `${Math.round(w.min)}° / ${Math.round(w.max)}°`), h('small', null, `${w.place}・降水 ${w.pop ?? '-'}%${w.snow ? `・雪 ${w.snow}cm` : ''}`))) : null),
-    sunFor(d) ? h('div', { class: 'sun-line muted' }, `${sunLine(d)}`, h('small', null, '（日出／日落）')) : null,
+    sunChips(sunFor(d)),
     h('div', { class: 'day-meta' },
       h('div', null, h('small', { class: 'muted' }, '主題'), field(d.theme, { placeholder: '例如：滑雪day', cls: 'theme', empty: h('span', { class: 'muted' }, '—') })),
       h('div', null, h('small', { class: 'muted' }, '區域'), field(d.region, { placeholder: '例如：北海道札幌市', empty: h('span', { class: 'muted' }, '—') }))));
