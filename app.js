@@ -1528,14 +1528,15 @@ function renderPack() {
         state.edit ? addItemForm((v) => queueOps([{ op: 'set', sheet: S, row: c.r + 1, col: nextEmpty(c.row, buyCol) + 1, v, old: '' }], { now: true, reload: true }), '新增物品') : null)),
       buyCol >= 0 ? h('section', { class: 'card' }, h('h2', null, buy.name), h('ul', { class: 'checklist' }, buy.items.map(item)),
         state.edit ? addItemForm((v) => queueOps([{ op: 'append', sheet: S, col: buyCol + 1, startRow: 2, v }], { now: true, reload: true }), '新增要買的東西') : null) : null,
-      state.edit ? h('button', { class: 'add-sec', onclick: () => {
+      h('button', { class: 'add-sec', onclick: () => {
+        if (!ensureToken()) return;
         const name = (prompt('新分類名稱，例如：滑雪裝備、3C') || '').trim();
         if (!name) return;
         if (cats.some((c) => c.name === name)) return toast(`已經有「${name}」這個分類`);
         // 寫在 A 欄第一個空的列（接在現有分類後面）
         queueOps([{ op: 'insert', sheet: S, startRow: 1, cols: { 1: { v: name } }, checkCols: [1] }], { now: true, reload: true });
         toast(`新增分類「${name}」中…`);
-      } }, '＋ 新增分類') : null),
+      } }, '＋ 新增分類')),
   ];
 }
 
