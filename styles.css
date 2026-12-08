@@ -362,3 +362,5 @@ body.sheet-open { overflow: hidden; }
 .split-picker { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0 10px; }
 .exp-edit { align-items: flex-start !important; }
 .date-in { max-width: 170px; }
+.add-sec { width: 100%; border: 2px dashed var(--ice-2); background: none; border-radius: var(--radius); padding: 12px; color: var(--navy-2); font-weight: 600; margin-bottom: 14px; }
+.add-sec:hover { background: #fff; }

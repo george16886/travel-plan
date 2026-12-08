@@ -10,7 +10,7 @@ const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 
 const state = {
   data: null,
-  view: (location.hash.slice(1) || 'plan'),
+  view: (location.hash.slice(1) || 'money'), // 首頁是記帳
   day: null, // 目前選的日期欄（0 起算），'all' 表示總覽
   edit: false,
   placeFilter: { q: '', kind: 'all', region: 'all' },
@@ -271,7 +271,8 @@ function parseMoney() {
       parts: parseSplit(split.v, names),
     });
   }
-  sections.forEach((s, i) => (s.end = sections[i + 1]?.r ?? clearRow));
+  // 分類範圍到下一個分類為止；最後一個分類如果下面有「Clear」列，就到 Clear 為止
+  sections.forEach((s, i) => (s.end = sections[i + 1]?.r ?? (clearRow > s.r ? clearRow : null)));
   const paid = people.map((p, i) => items.reduce((sum, it) => sum + num(it.paid[i].v), 0));
   const owed = people.map(() => 0);
   items.forEach((it) => it.parts.forEach((i) => (owed[i] += it.total / it.parts.length)));
@@ -1058,9 +1059,11 @@ function renderMoney() {
     const secs = M.sections.length ? M.sections : [{ name: '' }];
     groups = secs.map((s) => ({ title: s.name || '支出', items: M.items.filter((it) => it.sec === s.name).sort((a, b) => (a.d || 0) - (b.d || 0)) }));
   }
+  const addSecBtn = mode === 'cat' ? h('button', { class: 'add-sec', onclick: () => addSectionPrompt(M.sections) }, '＋ 新增分類') : null;
   const lists = groups.map((g) => h('section', { class: 'card' },
     h('h2', null, g.title, h('small', { class: 'muted' }, `  NT$ ${fmtMoney(g.items.reduce((s, it) => s + it.total, 0))}`)),
     g.items.length ? h('ul', { class: 'expenses' }, g.items.map((it) => expenseRow(it, M, mode))) : h('p', { class: 'muted' }, '還沒有支出')));
+  if (addSecBtn) lists.push(addSecBtn);
 
   const bySec = M.sections.length ? M.sections : [{ name: '', r: M.start - 1, end: null }];
   const fab = h('button', { class: 'fab', onclick: () => openExpense(true), 'aria-label': '新增記帳' }, '＋ 記一筆');
@@ -1134,17 +1137,34 @@ const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 
 function addExpenseForm(M, secs) {
   const { names } = M;
-  const sec = h('select', null, secs.map((s, i) => h('option', { value: i }, s.name || '支出')));
+  // 草稿：表單開著時畫面重畫（例如新增分類後重新載入），已經填的內容不會不見
+  const D = (state.expenseDraft ||= {});
+  const sec = h('select', null, secs.map((s, i) => h('option', { value: i }, s.name || '支出')), h('option', { value: 'new' }, '＋ 新增分類…'));
+  const si = secs.findIndex((s) => s.name === D.sec);
+  sec.value = String(si >= 0 ? si : 0);
+  sec.addEventListener('change', () => {
+    if (sec.value !== 'new') { D.sec = secs[+sec.value]?.name; return; }
+    const name = addSectionPrompt(secs);
+    if (name) D.sec = name;
+    const back = secs.findIndex((s) => s.name === D.sec);
+    sec.value = String(back >= 0 ? back : 0);
+  });
   const date = h('input', { type: 'date', class: 'in', 'aria-label': '消費日期' });
-  date.value = todayIso();
+  date.value = D.date ?? todayIso();
   const item = h('input', { class: 'in', placeholder: '項目，例如：拉麵' });
+  item.value = D.item || '';
   const payer = h('select', null, M.people.map((p, i) => h('option', { value: i }, `${p.name} 付`)));
+  payer.value = D.payer || '0';
   const cur = h('select', { class: 'cur' }, h('option', { value: 'JPY' }, '¥ 日圓'), h('option', { value: 'TWD' }, 'NT$ 台幣'));
   cur.value = fx.cur || 'JPY';
   const amt = h('input', { class: 'in', inputmode: 'decimal' });
+  amt.value = D.amt || '';
   const preview = h('div', { class: 'fx-preview' });
   const note = h('input', { class: 'in', placeholder: '備註（選填）' });
-  let parts = names.map((_, i) => i);
+  note.value = D.note || '';
+  [[date, 'date'], [item, 'item'], [payer, 'payer'], [amt, 'amt'], [note, 'note']].forEach(([el, k]) =>
+    el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => (D[k] = el.value)));
+  let parts = D.parts || names.map((_, i) => i);
   const twd = () => (cur.value === 'JPY' ? Math.round(num(amt.value) * fx.rate) : num(amt.value));
   const upd = () => {
     amt.placeholder = cur.value === 'JPY' ? '金額 ¥' : '金額 NT$';
@@ -1155,7 +1175,7 @@ function addExpenseForm(M, secs) {
   };
   amt.addEventListener('input', upd);
   cur.addEventListener('change', () => { fx.cur = cur.value; saveFx(); upd(); });
-  const picker = splitPicker(names, parts, (p) => { parts = p; upd(); });
+  const picker = splitPicker(names, parts, (p) => { parts = p; D.parts = p; upd(); });
   upd();
   const submit = () => {
     if (!item.value.trim() || !num(amt.value)) return toast('請填項目和金額');
@@ -1172,8 +1192,9 @@ function addExpenseForm(M, secs) {
     queueOps([...headerOpsOnce(M), { op: 'insert', sheet: '記帳', startRow: s.r + 2, endRow: s.end != null ? s.end + 1 : undefined, cols, checkCols: [2] }], { now: true, reload: true });
     toast(`新增中…（NT$ ${fmtMoney(twd())}）`);
     state.expenseOpen = false; document.body.classList.remove('sheet-open');
+    state.expenseDraft = { sec: D.sec, payer: D.payer, date: D.date }; // 下一筆沿用分類、付款人、日期
   };
-  state.afterRender.push(() => item.focus());
+  if (!item.value) state.afterRender.push(() => item.focus());
   return h('section', { class: 'add-form' },
     h('div', { class: 'sheet-head' }, h('h2', null, '＋ 記一筆'), h('button', { class: 'icon-close', onclick: () => openExpense(false), 'aria-label': '關閉' }, '✕')),
     h('div', { class: 'form-grid' }, date, sec, item, payer, h('div', { class: 'amt-row' }, cur, amt), note),
@@ -1181,9 +1202,21 @@ function addExpenseForm(M, secs) {
     h('button', { class: 'primary wide', onclick: submit }, '新增到試算表'));
 }
 
+/** 新增記帳分類：寫進試算表最後面，Apps Script 會一併更新各分類的小計公式 */
+function addSectionPrompt(sections) {
+  if (!ensureToken()) return null;
+  const name = (prompt('新分類名稱，例如：門票、交通、伴手禮') || '').trim();
+  if (!name) return null;
+  if (sections.some((s) => s.name === name)) { toast(`已經有「${name}」這個分類`); return name; }
+  queueOps([{ op: 'addSection', sheet: '記帳', name }], { now: true, reload: true });
+  toast(`新增分類「${name}」中…`);
+  return name;
+}
+
 /* 記一筆：從畫面下方彈出的表單 */
 function openExpense(on) {
   state.expenseOpen = on;
+  if (!on) state.expenseDraft = null;
   document.body.classList.toggle('sheet-open', on);
   render();
 }
@@ -1301,7 +1334,7 @@ function render() {
   renderHeader();
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === state.view));
   const views = { plan: renderPlan, places: renderPlaces, money: renderMoney, pack: renderPack, notes: renderNotes };
-  const fn = views[state.view] || renderPlan;
+  const fn = views[state.view] || renderMoney;
   const y = window.scrollY;
   state.afterRender = [];
   document.getElementById('app').replaceChildren(...[fn()].flat(Infinity).filter(Boolean));

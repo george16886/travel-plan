@@ -100,6 +100,7 @@ function doPost(e) {
  *        在 startRow ~ endRow-1 之間找第一個 checkCols 都是空的列寫入；
  *        找不到就在 endRow 前插入一列（沒有 endRow 就加在最後）
  *  {op:'deleteRow', sheet, row, col, old}             刪除整列（col/old 用來確認刪的是同一筆）
+ *  {op:'addSection', sheet:'記帳', name}              記帳新增分類，並更新各分類小計公式
  */
 function applyOp_(sh, op) {
   if (op.op === 'set') {
@@ -144,6 +145,27 @@ function applyOp_(sh, op) {
       write_(sh.getRange(target, c), cell.v, cell.l);
     });
     return { ok: true, row: target };
+  }
+  if (op.op === 'addSection') {
+    // 記帳：在最後面新增一個分類（空一列再放標題），並重新整理所有分類小計
+    var lay = expenseLayout_(sh);
+    var name = String(op.name || '').trim();
+    if (!name) return { ok: false, error: '分類名稱是空的' };
+    var existing = sh.getRange(lay.first, 1, Math.max(sh.getLastRow() - lay.first + 1, 1), 2).getDisplayValues();
+    if (existing.some(function (r) { return r[0].trim() === name && r[1] === ''; })) return { ok: false, error: '已經有「' + name + '」這個分類' };
+    // 如果下面有「Clear」那一列，新分類插在它上面；否則加在最後面（中間空一列）
+    var clearAt = 0;
+    existing.forEach(function (r, i) { if (!clearAt && r[1].trim() === 'Clear') clearAt = lay.first + i; });
+    var at;
+    if (clearAt) {
+      sh.insertRowsBefore(clearAt, 2);
+      at = clearAt + 1;
+    } else {
+      at = Math.max(sh.getLastRow() + 2, lay.first);
+    }
+    sh.getRange(at, 1).setValue(name);
+    sectionTotals_(sh, lay.first, lay.people, lay.totalCol);
+    return { ok: true, row: at };
   }
   if (op.op === 'deleteRow') {
     var cur2 = cellJson_(sh.getRange(op.row, op.col));
@@ -314,27 +336,8 @@ function setupExpenseSplit() {
   sh.getRange(2, 2).setValue('應付（依分攤）');
   sh.getRange(2, totalCol).setFormula('=SUM(' + L(people[0]) + '2:' + L(people[people.length - 1]) + '2)');
 
-  // 每個分類的標題列（A 欄有字、B 欄空白），在 TOTAL 欄顯示這個分類的總花費。
-  // 範圍一路算到下一個分類的標題列：網頁在分類最後面插入新列時，範圍會自動跟著變大。
-  var ab = sh.getRange(first, 1, lastRow - first + 1, 2).getValues();
-  var heads = [];
-  ab.forEach(function (r, i) { if (r[0] !== '' && r[1] === '' && !(r[0] instanceof Date)) heads.push(first + i); });
-  var p0 = L(people[0]), p1 = L(people[people.length - 1]);
-  var done = [];
-  heads.forEach(function (hr, i) {
-    var cell = sh.getRange(hr, totalCol);
-    if (cell.getDisplayValue() !== '' && !cell.getFormula()) {
-      Logger.log('⚠️ ' + L(totalCol) + hr + ' 已經有內容，沒有放分類小計');
-      return;
-    }
-    var next = heads[i + 1];
-    cell.setFormula('=SUM(' + p0 + (hr + 1) + ':' + p1 + (next ? next : '') + ')');
-    done.push(hr);
-  });
+  sectionTotals_(sh, first, people, totalCol);
   SpreadsheetApp.flush();
-  Logger.log('分類小計：' + done.map(function (hr) {
-    return sh.getRange(hr, 1).getDisplayValue() + ' ' + sh.getRange(hr, totalCol).getDisplayValue();
-  }).join('、'));
 
   // 驗算：用程式算一次，和公式結果比對
   var n = lastRow - first + 1;
@@ -354,6 +357,50 @@ function setupExpenseSplit() {
   Logger.log('公式結果：' + JSON.stringify(got));
   Logger.log('程式驗算：' + JSON.stringify(owed.map(function (x) { return Math.round(x * 100) / 100; })));
   Logger.log(ok ? '✅ 公式已更新，結果與驗算一致' : '⚠️ 公式結果與驗算不一致，請把這段執行記錄貼給 Claude');
+}
+
+/**
+ * 每個分類的標題列（A 欄有字、B 欄空白），在 TOTAL 欄顯示這個分類的總花費。
+ * 範圍一路算到下一個分類的標題列：網頁在分類最後面插入新列時，範圍會自動跟著變大。
+ */
+function sectionTotals_(sh, first, people, totalCol) {
+  var lastRow = sh.getLastRow();
+  if (lastRow < first) return [];
+  var ab = sh.getRange(first, 1, lastRow - first + 1, 2).getValues();
+  var heads = [];
+  ab.forEach(function (r, i) { if (r[0] !== '' && r[1] === '' && !(r[0] instanceof Date)) heads.push(first + i); });
+  var p0 = columnLetter_(people[0]), p1 = columnLetter_(people[people.length - 1]);
+  var done = [];
+  heads.forEach(function (hr, i) {
+    var cell = sh.getRange(hr, totalCol);
+    if (cell.getDisplayValue() !== '' && !cell.getFormula()) {
+      Logger.log('⚠️ ' + columnLetter_(totalCol) + hr + ' 已經有內容，沒有放分類小計');
+      return;
+    }
+    var next = heads[i + 1];
+    cell.setFormula('=SUM(' + p0 + (hr + 1) + ':' + p1 + (next ? next : '') + ')');
+    done.push(hr);
+  });
+  SpreadsheetApp.flush();
+  Logger.log('分類小計：' + done.map(function (hr) {
+    return sh.getRange(hr, 1).getDisplayValue() + ' ' + sh.getRange(hr, totalCol).getDisplayValue();
+  }).join('、'));
+  return done;
+}
+
+/** 記帳分頁的版面：成員欄、TOTAL 欄、item 標題列 */
+function expenseLayout_(sh) {
+  var lastCol = sh.getLastColumn();
+  var head = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
+  var totalCol = head.findIndex(function (x) { return x.trim().toUpperCase() === 'TOTAL'; }) + 1;
+  if (!totalCol) throw new Error('記帳第 1 列找不到 TOTAL');
+  var people = [];
+  for (var c = 3; c < totalCol; c++) if (head[c - 1].trim()) people.push(c);
+  var colB = sh.getRange(1, 2, sh.getLastRow(), 1).getDisplayValues();
+  var headRow = 0;
+  for (var r = 0; r < colB.length; r++) if (colB[r][0].trim().toLowerCase() === 'item') { headRow = r + 1; break; }
+  if (!headRow) throw new Error('記帳 B 欄找不到 item 標題列');
+  return { people: people, totalCol: totalCol, headRow: headRow, first: headRow + 1 };
 }
 
 function columnLetter_(col) {
