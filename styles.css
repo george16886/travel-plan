@@ -425,3 +425,6 @@ button.btn { border: 0; cursor: pointer; }
   box-sizing: border-box;
 }
 .pack-grid .add-sec { margin: 0; min-height: 60px; }
+.pack-grid .add-row { margin-top: 8px; }
+.pack-grid .add-row .in { padding: 5px 8px; font-size: 0.9rem; }
+.pack-grid .add-row .primary { padding: 5px 12px; font-size: 0.85rem; }

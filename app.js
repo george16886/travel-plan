@@ -1037,7 +1037,7 @@ function addItemForm(onAdd, placeholder = '新增行程，例如：14:00 小樽�
     if (!v) return;
     const m = v.match(/https?:\/\/\S+/);
     const l = m ? m[0] : '';
-    onAdd(l && v !== l ? v.replace(l, '').trim() : v, l);
+    if (onAdd(l && v !== l ? v.replace(l, '').trim() : v, l) === false) return; // 例如沒輸入密碼：保留文字
     input.value = '';
   };
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) submit(); });
@@ -1525,9 +1525,9 @@ function renderPack() {
     h('div', { class: 'pack-grid' },
       cats.map((c) => h('section', { class: 'card' }, h('h2', null, state.edit ? packCatInput(c, cats) : c.name),
         h('ul', { class: 'checklist' }, c.items.map(item)),
-        state.edit ? addItemForm((v) => queueOps([{ op: 'set', sheet: S, row: c.r + 1, col: nextEmpty(c.row, buyCol) + 1, v, old: '' }], { now: true, reload: true }), '新增物品') : null)),
+        addItemForm((v) => ensureToken() && queueOps([{ op: 'set', sheet: S, row: c.r + 1, col: nextEmpty(c.row, buyCol) + 1, v, old: '' }], { now: true, reload: true }), '新增物品'))),
       buyCol >= 0 ? h('section', { class: 'card' }, h('h2', null, buy.name), h('ul', { class: 'checklist' }, buy.items.map(item)),
-        state.edit ? addItemForm((v) => queueOps([{ op: 'append', sheet: S, col: buyCol + 1, startRow: 2, v }], { now: true, reload: true }), '新增要買的東西') : null) : null,
+        addItemForm((v) => ensureToken() && queueOps([{ op: 'append', sheet: S, col: buyCol + 1, startRow: 2, v }], { now: true, reload: true }), '新增要買的東西')) : null,
       h('button', { class: 'add-sec', onclick: () => {
         if (!ensureToken()) return;
         const name = (prompt('新分類名稱，例如：滑雪裝備、3C') || '').trim();
