@@ -24,7 +24,9 @@ var SHEETS = ['行程表', '記帳', '吃', '景點', '物品', '日常用語', 
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.geocode) return json_({ geo: geocode_(JSON.parse(p.geocode)) });
-  return json_(readAll_());
+  var out = readAll_();
+  out.kit = 2; // 2：地理編碼看得懂 Google 地圖連結（網頁看到這個才會用連結查座標）
+  return json_(out);
 }
 
 /**
@@ -43,6 +45,12 @@ function geocode_(queries) {
     var cached = props.getProperty(key);
     if (cached) { out[q] = JSON.parse(cached); return; }
     var res = null;
+    if (/^https?:\/\//i.test(q)) {
+      res = geocodeLink_(q, geocoder);
+      if (res) props.setProperty(key, JSON.stringify(res));
+      out[q] = res;
+      return;
+    }
     try {
       var r = geocoder.geocode(q);
       if (r.status === 'OK' && r.results.length) {
@@ -641,4 +649,45 @@ function tplNotes_(sh, T) {
   else sh.getRange(1, 1).setValue('（備註寫在這裡）');
   sh.setColumnWidth(1, 140);
   sh.setColumnWidth(2, 320);
+}
+
+/**
+ * Google 地圖連結 → 座標：短網址（maps.app.goo.gl）先跟著轉址，網址裡有座標就用座標反查日文地址，
+ * 沒有座標就用網址裡的地名去查。
+ */
+function geocodeLink_(url, geocoder) {
+  var u = url;
+  for (var hop = 0; hop < 6; hop++) {
+    var host = (/^https?:\/\/([^/?#]+)/i.exec(u) || [])[1] || '';
+    if (host === 'consent.google.com') { var c = /[?&]continue=([^&]+)/.exec(u); if (c) { u = decodeURIComponent(c[1]); continue; } }
+    if (!/(^|\.)goo\.gl$|^g\.co$/.test(host)) break;
+    try {
+      var r = UrlFetchApp.fetch(u, { followRedirects: false, muteHttpExceptions: true });
+      var loc = r.getHeaders()['Location'] || r.getHeaders()['location'];
+      if (!loc) break;
+      u = loc;
+    } catch (err) { break; }
+  }
+  var full = u;
+  try { full = decodeURIComponent(u.replace(/\+/g, ' ')); } catch (err) {}
+  var n = '(-?\\d{1,3}(?:\\.\\d+)?)';
+  var m = new RegExp('!3d' + n + '!4d' + n).exec(full)
+    || new RegExp('[?&](?:q|query|ll|center|destination|daddr|sll)=' + n + ',\\s*' + n).exec(full)
+    || new RegExp('@' + n + ',' + n).exec(full);
+  var place = ((/\/place\/([^/@?]+)/.exec(full) || [])[1]) || ((/[?&](?:q|query|destination)=([^&]+)/.exec(full) || [])[1]) || '';
+  try {
+    if (m) {
+      var lat = Number(m[1]), lng = Number(m[2]);
+      var g = geocoder.reverseGeocode(lat, lng);
+      return { lat: lat, lng: lng, addr: g.status === 'OK' && g.results.length ? g.results[0].formatted_address : place };
+    }
+    if (place && !/^https?:/i.test(place)) {
+      var r2 = geocoder.geocode(place);
+      if (r2.status === 'OK' && r2.results.length) {
+        var g2 = r2.results[0];
+        return { lat: g2.geometry.location.lat, lng: g2.geometry.location.lng, addr: g2.formatted_address };
+      }
+    }
+  } catch (err) {}
+  return null;
 }
