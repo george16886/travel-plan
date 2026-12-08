@@ -787,7 +787,8 @@ function renderPlan() {
     days.map((d, i) => h('button', {
       class: 'chip' + (state.day === d.c ? ' active' : '') + (sameDay(d.date, today) ? ' today' : ''),
       onclick: () => { state.day = d.c; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
-    }, h('b', null, md(d.date)), h('small', null, `${themeIcon(d.theme?.v)}D${i + 1} ${WEEK[d.date.getDay()]}`))));
+    }, h('b', null, md(d.date)), h('small', null, `${themeIcon(d.theme?.v)}D${i + 1} ${WEEK[d.date.getDay()]}`),
+      d.region?.v ? h('small', { class: 'chip-city' }, chipCity(d.region.v)) : null)));
 
   if (state.day === 'all') return [chips, renderOverview(P)];
   const d = days.find((x) => x.c === state.day) || days[0];
@@ -922,7 +923,39 @@ function renderDay(d, idx, P) {
     idx > 0 ? h('button', { onclick: () => { state.day = P.days[idx - 1].c; render(); } }, `‹ ${md(P.days[idx - 1].date)}`) : h('span'),
     idx < P.days.length - 1 ? h('button', { onclick: () => { state.day = P.days[idx + 1].c; render(); } }, `${md(P.days[idx + 1].date)} ›`) : h('span'));
 
-  return h('div', { class: 'day' }, h('div', { class: 'col' }, head, items, dayMapCard(d, P, placesByName), nav), h('div', { class: 'col' }, flights, stay, ground));
+  return h('div', { class: 'day' }, h('div', { class: 'col' }, head, items, dayMapCard(d, P, placesByName), nav), h('div', { class: 'col' }, flights, stay, nearbyCard(d, P), ground));
+}
+
+/** 日期列的城市：「北海道小樽市」→「小樽市」，換城市那天「→札幌市」 */
+function chipCity(region) {
+  const parts = region.split(/->|→/).map((x) => x.replace(/北海道\s*/g, '').trim()).filter(Boolean);
+  return parts.length > 1 ? '→' + parts[parts.length - 1] : parts[0] || '';
+}
+
+/** 單日頁：那天所在區域、還沒排入行程的美食景點 */
+function nearbyCard(d, P) {
+  if (!d.region?.v) return null;
+  const list = parsePlaces().list.filter((p) => !plannedOn(p, d) && inDayRegion(p, d));
+  if (!list.length) return null;
+  const canAdd = P.rPlan >= 0 && !state.edit;
+  return h('section', { class: 'card nearby' },
+    h('h2', null, '🍣 附近的美食景點', h('small', { class: 'muted' }, `  ${shortRegion(d.region.v)}`)),
+    h('ul', { class: 'nearby-list' }, list.map((p) => h('li', null,
+      h('span', { class: 'pill ' + (p.sheet === '吃' ? 'food' : 'spot') }, p.cat || p.sheet),
+      h('div', { class: 'nearby-main' }, field(p.name), p.local?.v ? h('small', { class: 'muted' }, p.local.v) : null),
+      mapBtn(p.addr?.v || p.local?.v || p.name.v, p.name.l),
+      canAdd ? h('button', { class: 'btn add-day', onclick: () => {
+        if (!ensureToken()) return;
+        queueOps([{ op: 'append', sheet: '行程表', col: d.c + 1, startRow: P.rPlan + 2, v: p.name.v, l: p.name.l || undefined }], { now: true, reload: true });
+        toast(`已把「${p.name.v}」排進 ${md(d.date)}`);
+      } }, '＋ 排入') : null))),
+    h('button', { class: 'link', onclick: () => {
+      Object.assign(state.placeFilter, { day: d.c, onlyPlanned: false });
+      state.view = 'places';
+      history.replaceState(null, '', '#places');
+      render();
+      window.scrollTo({ top: 0 });
+    } }, `在美食景點頁看 ${md(d.date)} 的地圖 →`));
 }
 
 function addItemForm(onAdd, placeholder = '新增行程，例如：14:00 小樽運河') {
