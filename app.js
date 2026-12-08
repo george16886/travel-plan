@@ -941,6 +941,78 @@ function addItemForm(onAdd, placeholder = '新增行程，例如：14:00 小樽�
 
 /* ---------- 頁面：美食景點 ---------- */
 
+/* 美食景點地圖：同一個 Leaflet 地圖跨重畫沿用，搜尋時只更新標記，不會一直閃 */
+const PM = { el: null, map: null, layer: null, markers: new Map(), sig: '' };
+const placeQuery = (p) => p.addr?.v || p.local?.v || `${p.name.v} ${p.region?.v || ''}`.trim();
+const placeKey = (p) => `${p.sheet}:${p.r}`;
+
+function placesMapCard(shown, P) {
+  if (!PM.el) PM.el = h('div', { class: 'day-map places-map' }, h('p', { class: 'muted map-msg' }, '地圖載入中…'));
+  const missing = h('div', { class: 'map-missing muted' });
+  state.afterRender.push(() => updatePlacesMap(shown, P, missing));
+  return h('section', { class: 'card', id: 'placesMapCard' },
+    h('h2', null, '🗺️ 地圖', h('small', { class: 'muted' }, `  ${shown.length} 個地點・🍜 吃 📍 景點 🏠 住宿`)),
+    PM.el, missing);
+}
+
+async function updatePlacesMap(shown, P, missing) {
+  const stays = P.stays.map((s) => ({ kind: 'hotel', name: s.hotel?.v || s.name.v, sub: s.name.v, q: s.addr?.v || s.name.v, link: s.hotel?.l }));
+  const pts = shown.map((p) => ({
+    kind: p.sheet === '吃' ? 'food' : 'spot', key: placeKey(p), name: p.name.v,
+    sub: [p.cat, p.local?.v, p.addr?.v].filter(Boolean).join('・'), q: placeQuery(p), link: isMapLink(p.name.l) ? p.name.l : null,
+  }));
+  const all = [...stays, ...pts];
+  try {
+    await Promise.all([loadLeaflet(), geocodeAll(all.map((x) => x.q))]);
+  } catch (e) {
+    if (!PM.map) PM.el.replaceChildren(h('p', { class: 'muted map-msg' }, '地圖載入失敗：' + e.message));
+    return;
+  }
+  if (!PM.el.isConnected) return;
+  if (state.geoOutdated) { PM.el.replaceChildren(h('p', { class: 'muted map-msg' }, '要先更新 Apps Script 才能顯示地圖')); return; }
+  const miss = pts.filter((x) => !geoCache[x.q]);
+  missing.replaceChildren(...(miss.length ? [h('small', null, '📍 找不到位置：' + miss.map((x) => x.name).join('、') + '（在試算表補上地址會比較準）')] : []));
+  if (!PM.map) {
+    PM.el.replaceChildren();
+    PM.map = L.map(PM.el, { scrollWheelZoom: false });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(PM.map);
+    PM.layer = L.layerGroup().addTo(PM.map);
+  } else {
+    PM.map.invalidateSize(); // 重畫後地圖容器被搬回畫面，要重新量大小
+  }
+  const sig = all.map((x) => x.q).join('|');
+  if (sig === PM.sig) return; // 地點沒變就不用重放標記
+  PM.sig = sig;
+  PM.layer.clearLayers();
+  PM.markers.clear();
+  const focus = [], every = [];
+  all.forEach((x) => {
+    const g = geoCache[x.q];
+    if (!g) return;
+    const ll = [g.lat, g.lng];
+    const icon = L.divIcon({ className: 'pin pin-' + (x.kind === 'hotel' ? 'hotel' : x.kind), html: `<span>${{ hotel: '🏠', food: '🍜', spot: '📍' }[x.kind]}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+    const pop = h('div', { class: 'pop' }, h('b', null, x.name), x.sub ? h('div', { class: 'muted' }, x.sub) : null,
+      h('div', { class: 'pop-links' },
+        h('a', { href: x.link || mapUrl(x.q), target: '_blank', rel: 'noopener' }, 'Google 地圖'),
+        h('a', { href: 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(x.q), target: '_blank', rel: 'noopener' }, '導航')));
+    const m = L.marker(ll, { icon, zIndexOffset: x.kind === 'hotel' ? -100 : 0 }).addTo(PM.layer).bindPopup(pop);
+    if (x.key) { PM.markers.set(x.key, m); focus.push(ll); }
+    every.push(ll);
+  });
+  const fit = focus.length ? focus : every;
+  if (fit.length === 1) PM.map.setView(fit[0], 15);
+  else if (fit.length) PM.map.fitBounds(fit, { padding: [30, 30], maxZoom: 15 });
+  else PM.map.setView([43.06, 141.35], 10);
+}
+
+function showOnMap(p) {
+  const m = PM.markers.get(placeKey(p));
+  if (!m || !PM.map) return toast('地圖上找不到這個地點');
+  document.getElementById('placesMapCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  PM.map.setView(m.getLatLng(), 16);
+  m.openPopup();
+}
+
 function renderPlaces() {
   const { list, groups } = parsePlaces();
   const F = state.placeFilter;
@@ -956,12 +1028,14 @@ function renderPlaces() {
   search.addEventListener('input', () => { F.q = search.value; const pos = search.selectionStart; render(); const s = document.querySelector('.search'); s.focus(); s.setSelectionRange(pos, pos); });
   const chip = (key, v, label) => h('button', { class: 'tag' + (F[key] === v ? ' active' : ''), onclick: () => { F[key] = v; render(); } }, label);
 
-  const { days, rPlan } = parsePlan();
+  const P = parsePlan();
+  const { days, rPlan } = P;
   return [
     h('div', { class: 'filters card' },
       search,
       h('div', { class: 'tags' }, chip('kind', 'all', '全部'), chip('kind', '吃', '🍜 吃'), chip('kind', '景點', '🏔️ 景點'), cats.map((c) => chip('kind', c, c))),
       regions.length > 1 ? h('div', { class: 'tags' }, chip('region', 'all', '所有地區'), regions.map((r) => chip('region', r, r))) : null),
+    placesMapCard(shown, P),
     shown.length ? h('div', { class: 'place-grid' }, shown.map((p) => h('article', { class: 'card place' },
       h('div', { class: 'place-head' },
         h('span', { class: 'pill ' + (p.sheet === '吃' ? 'food' : 'spot') }, p.sheet === '吃' ? (p.cat || '吃') : (p.cat || '景點')),
@@ -974,6 +1048,7 @@ function renderPlaces() {
       h('div', { class: 'place-actions' },
         h('a', { class: 'btn', href: isMapLink(p.name.l) ? p.name.l : mapUrl(p.addr?.v || p.local?.v || p.name.v), target: '_blank', rel: 'noopener' }, '📍 地圖'),
         h('a', { class: 'btn', href: 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(p.addr?.v || p.local?.v || p.name.v), target: '_blank', rel: 'noopener' }, '🧭 導航'),
+        h('button', { class: 'btn', onclick: () => showOnMap(p) }, '🗺️ 地圖上看'),
         state.edit ? addToDay(p, days, rPlan) : null,
         state.edit ? h('button', { class: 'del', title: '刪除這筆', onclick: () => {
           if (!confirm(`從「${p.sheet}」刪除「${p.name.v}」？`)) return;
