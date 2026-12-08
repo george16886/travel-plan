@@ -1782,8 +1782,11 @@ function renderHeader() {
     const n = Math.round((today - first) / 864e5) + 1;
     const badge = left > 0 ? `倒數 ${left} 天` : n <= days.length ? `旅途第 ${n} 天` : '旅程結束，下次見 👋';
     // 日期一行；倒數和使用說明按鈕一起放在下一行
-    sub.replaceChildren(h('span', null, ico('cal'), `${first.getFullYear()}/${md(first)} – ${md(last)}・${days.length} 天`),
-      h('span', { class: 'sub-row' }, h('span', { class: 'badge' }, left > 0 ? ico('plane') : null, badge), helpBtn()));
+    // 日期範圍按鈕（點了看行程總覽）、倒數、使用說明排成一列，放不下會自動換行
+    const range = h('button', { class: 'badge range-btn', title: '看行程總覽', onclick: () => {
+      state.view = 'plan'; state.day = 'all'; history.replaceState(null, '', '#plan'); render(); window.scrollTo({ top: 0 });
+    } }, ico('cal'), `${first.getFullYear()}/${md(first)} – ${md(last)}・${days.length} 天`);
+    sub.replaceChildren(h('span', { class: 'sub-row' }, range, h('span', { class: 'badge' }, left > 0 ? ico('plane') : null, badge), helpBtn()));
   } else sub.replaceChildren(helpBtn());
   const st = document.getElementById('status');
   const t = new Date(d.updated);

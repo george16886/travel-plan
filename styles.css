@@ -553,3 +553,6 @@ h2 > .ico { width: 1.5em; height: 1.5em; vertical-align: -0.38em; }
 .help-btn:active { transform: scale(0.96); }
 @media print { .help-btn { display: none; } }
 .sub-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.range-btn { border: 0; color: #fff; font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; white-space: nowrap; }
+.range-btn:hover { background: rgba(255, 255, 255, 0.28); }
+.range-btn:active { transform: scale(0.96); }
