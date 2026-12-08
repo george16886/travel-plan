@@ -1025,7 +1025,8 @@ function renderMoney() {
             : h('div', { class: 'exp-amt' }, payers.map((x) => h('div', null, h('small', { class: 'muted' }, x.name + ' '), fmtMoney(num(x.p.v))))));
       })) : h('p', { class: 'muted' }, '還沒有支出'));
   });
-  return [summary, addExpenseForm(M, bySec), converterCard(), ...lists];
+  const fab = h('button', { class: 'fab', onclick: () => openExpense(true), 'aria-label': '新增記帳' }, '＋ 記一筆');
+  return [summary, converterCard(), ...lists, fab, state.expenseOpen ? expenseSheet(addExpenseForm(M, bySec)) : null];
 }
 
 function addExpenseForm(M, secs) {
@@ -1057,11 +1058,26 @@ function addExpenseForm(M, secs) {
     queueOps([{ op: 'insert', sheet: '記帳', startRow: s.r + 2, endRow: s.end != null ? s.end + 1 : undefined, cols, checkCols: [2] }], { now: true, reload: true });
     toast(`新增中…（NT$ ${fmtMoney(twd())}）`);
     item.value = ''; amt.value = ''; note.value = ''; upd();
+    state.expenseOpen = false; document.body.classList.remove('sheet-open');
   };
-  return h('section', { class: 'card add-form' }, h('h2', null, '＋ 記一筆'),
+  state.afterRender.push(() => item.focus());
+  return h('section', { class: 'add-form' },
+    h('div', { class: 'sheet-head' }, h('h2', null, '＋ 記一筆'), h('button', { class: 'icon-close', onclick: () => openExpense(false), 'aria-label': '關閉' }, '✕')),
     h('div', { class: 'form-grid' }, sec, payer, item, h('div', { class: 'amt-row' }, cur, amt), note), preview,
-    h('button', { class: 'primary', onclick: submit }, '新增到試算表'));
+    h('button', { class: 'primary wide', onclick: submit }, '新增到試算表'));
 }
+
+/* 記一筆：從畫面下方彈出的表單 */
+function openExpense(on) {
+  state.expenseOpen = on;
+  document.body.classList.toggle('sheet-open', on);
+  render();
+}
+function expenseSheet(form) {
+  return h('div', { class: 'sheet-backdrop', onclick: (e) => { if (e.target === e.currentTarget) openExpense(false); } },
+    h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': '記一筆' }, form));
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.expenseOpen) openExpense(false); });
 
 /* ---------- 頁面：行李 ---------- */
 
@@ -1185,6 +1201,7 @@ document.getElementById('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   state.view = b.dataset.view;
+  if (state.expenseOpen) { state.expenseOpen = false; document.body.classList.remove('sheet-open'); }
   history.replaceState(null, '', '#' + state.view);
   render();
   window.scrollTo({ top: 0 });
@@ -1200,7 +1217,7 @@ window.addEventListener('beforeunload', (e) => { if (queue.ops.length || queue.b
 // 自動更新：畫面開著時每隔 REFRESH_MINUTES 分鐘抓一次；切回這個分頁時超過 1 分鐘也會抓。
 // 編輯中、還有修改沒存完、或網頁在背景時都不抓。
 function autoRefresh(minMs) {
-  if (document.visibilityState !== 'visible' || state.edit || queue.ops.length || queue.busy || !state.data) return;
+  if (document.visibilityState !== 'visible' || state.edit || state.expenseOpen || queue.ops.length || queue.busy || !state.data) return;
   if (Date.now() - (load._last || 0) < minMs) return;
   load._last = Date.now();
   load(true, true, true).catch(() => {});

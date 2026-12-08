@@ -103,7 +103,7 @@ body.editing #editBtn { background: #fff; }
 @media (min-width: 900px) { .edit-bar { top: 51px; } }
 
 /* ---------- 主要內容 ---------- */
-main { max-width: 1100px; margin: 0 auto; padding: 14px; }
+main { max-width: 1100px; margin: 0 auto; padding: 14px 14px 80px; }
 .loading, .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
 .card {
   background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
@@ -320,3 +320,33 @@ body.editing .fl-time .in { font-size: 1rem; font-weight: 400; }
 .amt-row .cur { flex: 0 0 auto; }
 .fx-preview { margin: -2px 0 10px; }
 .fx-preview b { color: var(--navy); }
+
+/* 讓 hidden 屬性一定有效（.edit-bar 之類設了 display 的元素也一樣） */
+[hidden] { display: none !important; }
+
+/* 記一筆：浮動按鈕 + 底部表單 */
+.fab {
+  position: fixed; right: 16px; bottom: calc(78px + var(--safe-b)); z-index: 18;
+  border: 0; border-radius: 999px; padding: 13px 20px; font-weight: 700; font-size: 1rem;
+  background: var(--warm); color: #fff; box-shadow: 0 6px 18px rgba(226, 87, 76, 0.4);
+}
+.fab:active { transform: scale(0.97); }
+@media (min-width: 900px) { .fab { bottom: 28px; right: max(28px, calc(50vw - 530px)); } }
+.sheet-backdrop {
+  position: fixed; inset: 0; z-index: 40; background: rgba(15, 39, 64, 0.45);
+  display: flex; align-items: flex-end; justify-content: center; animation: fade 0.15s ease-out;
+}
+.sheet {
+  width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; background: #fff;
+  border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + var(--safe-b));
+  animation: slide-up 0.2s ease-out;
+}
+@media (min-width: 900px) { .sheet-backdrop { align-items: center; } .sheet { border-radius: 18px; } }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.sheet-head h2 { margin: 0; color: var(--navy); font-size: 1.1rem; }
+.icon-close { border: 0; background: var(--ice); border-radius: 50%; width: 34px; height: 34px; }
+.primary.wide { width: 100%; padding: 12px; font-size: 1rem; }
+body.sheet-open { overflow: hidden; }
+.sheet .in, .sheet select { font-size: 16px; } /* iOS 不會自動放大 */
+@keyframes slide-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade { from { opacity: 0; } }
