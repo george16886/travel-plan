@@ -538,3 +538,6 @@ h2 > .ico { width: 1.5em; height: 1.5em; vertical-align: -0.38em; }
 .badge .ico { width: 1.15em; height: 1.15em; margin-right: 0.2em; }
 .tag .ico { width: 1.25em; height: 1.25em; margin-right: 0.2em; vertical-align: -0.3em; }
 .sun-ic { width: 24px; height: 24px; display: block; }
+.weather .w-icon .ico { width: 44px; height: 44px; margin: 0; vertical-align: middle; }
+.tl-weather .ico { width: 30px; height: 30px; margin: 0; }
+.today-w .ico { width: 34px; height: 34px; margin: 0; vertical-align: middle; }

@@ -385,6 +385,11 @@ const WMO = {
   61: '🌧️', 63: '🌧️', 65: '🌧️', 66: '🌧️', 67: '🌧️', 71: '🌨️', 73: '🌨️', 75: '❄️', 77: '🌨️',
   80: '🌦️', 81: '🌧️', 82: '⛈️', 85: '🌨️', 86: '❄️', 95: '⛈️', 96: '⛈️', 99: '⛈️',
 };
+// 天氣代碼 → 可愛插圖（沒有插圖時退回 emoji）
+const WICO = { 0: 'sun', 1: 'partly', 2: 'partly', 3: 'cloudy', 45: 'fog', 48: 'fog', 51: 'drizzle', 53: 'drizzle', 80: 'drizzle',
+  55: 'rain', 56: 'rain', 57: 'rain', 61: 'rain', 63: 'rain', 65: 'rain', 66: 'rain', 67: 'rain', 81: 'rain',
+  71: 'snow', 73: 'snow', 75: 'snow', 77: 'snow', 85: 'snow', 86: 'snow', 82: 'thunder', 95: 'thunder', 96: 'thunder', 99: 'thunder' };
+const wIco = (code) => (window.ICONS?.['w-' + WICO[code]] ? ico('w-' + WICO[code]) : WMO[code] || '🌡️');
 function placeOf(region) {
   const parts = String(region || '').split(/->|→/);
   const last = parts[parts.length - 1];
@@ -978,7 +983,7 @@ function todayCard() {
     h('div', { class: 'today-head' },
       h('div', null, h('b', null, ico('cal'), `今天 ${md(d.date)}（${WEEK[d.date.getDay()]}）Day ${idx + 1}`),
         h('div', { class: 'muted' }, [d.theme?.v ? themeIcon(d.theme.v) + ' ' + d.theme.v : '', d.region?.v ? shortRegion(d.region.v) : ''].filter(Boolean).join('・'))),
-      w ? h('div', { class: 'today-w' }, h('span', null, WMO[w.code] || '🌡️'), h('b', null, `${Math.round(w.min)}°/${Math.round(w.max)}°`)) : null),
+      w ? h('div', { class: 'today-w' }, h('span', { class: 'w-ico' }, wIco(w.code)), h('b', null, `${Math.round(w.min)}°/${Math.round(w.max)}°`)) : null),
     sunChips(sun, w?.snow ? sunChip('snow', 'snow', '降雪', `${w.snow} cm`) : null),
     next ? h('div', { class: 'today-next' },
       h('small', { class: 'muted' }, ico('pin'), `下一站（還有 ${todo.length} 個）`),
@@ -1057,7 +1062,7 @@ function renderOverview(P) {
             d.items.every((x) => isDone(x.v)) ? '✅ ' : `${d.items.filter((x) => isDone(x.v)).length}/${d.items.length}・`,
             d.items.map((x) => stripDone(x.v)).join('・')) : null,
           d.stay ? h('div', { class: 'tl-stay' }, '🏠 ' + (d.stay.hotel?.v || d.stay.name.v)) : null),
-        w ? h('div', { class: 'tl-weather' }, WMO[w.code] || '🌡️', h('small', null, `${Math.round(w.min)}°/${Math.round(w.max)}°`)) : null);
+        w ? h('div', { class: 'tl-weather' }, wIco(w.code), h('small', null, `${Math.round(w.min)}°/${Math.round(w.max)}°`)) : null);
     }))));
   return out;
 }
@@ -1094,7 +1099,7 @@ function renderDay(d, idx, P) {
   const head = h('section', { class: 'card day-head' },
     h('div', { class: 'day-title' },
       h('div', { class: 'big-date' }, h('b', null, md(d.date)), h('span', null, `星期${WEEK[d.date.getDay()]}・Day ${idx + 1}`)),
-      w ? h('div', { class: 'weather', title: `${w.place} 天氣預報` }, h('span', { class: 'w-icon' }, WMO[w.code] || '🌡️'),
+      w ? h('div', { class: 'weather', title: `${w.place} 天氣預報` }, h('span', { class: 'w-icon' }, wIco(w.code)),
         h('div', null, h('b', null, `${Math.round(w.min)}° / ${Math.round(w.max)}°`), h('small', null, `${w.place}・降水 ${w.pop ?? '-'}%${w.snow ? `・雪 ${w.snow}cm` : ''}`))) : null),
     sunChips(sunFor(d)),
     h('div', { class: 'day-meta' },
@@ -1421,7 +1426,6 @@ function renderMoney() {
     `${names[me]}：已付 NT$${fmtMoney(M.paid[me])}・應付 NT$${fmtMoney(M.owed[me])}・`,
     h('b', null, Math.abs(bal[me]) < 1 ? '剛好打平' : bal[me] > 0 ? `要收 NT$${fmtMoney(bal[me])}` : `要付 NT$${fmtMoney(-bal[me])}`)) : null;
   const summary = h('section', { class: 'card money-summary' },
-    h('h2', null, ico('piggy'), '記帳結算'),
     h('div', { class: 'summary-top' }, meSelect(names),
       h('button', { class: 'btn', onclick: () => shareSettlement(M, bal, plan) }, '📤 分享結算')),
     myLine,
@@ -1689,7 +1693,7 @@ function renderPack() {
   const nextEmpty = (row, skip) => { let c = 1; while (row[c] || c === skip) c++; return c; };
   return [
     h('section', { class: 'card' },
-      h('div', { class: 'progress-head' }, h('b', null, ico('bag'), `已打包 ${done} / ${all.length}`),
+      h('div', { class: 'progress-head' }, h('b', null, `已打包 ${done} / ${all.length}`),
         done ? h('button', { class: 'link', onclick: () => { localStorage.removeItem(PACK_KEY); render(); } }, '全部重置') : null),
       h('div', { class: 'progress' }, h('div', { style: `width:${all.length ? (done / all.length) * 100 : 0}%` })),
       h('small', { class: 'muted' }, '勾選只存在這支手機上，不會改到試算表。')),
@@ -1833,7 +1837,7 @@ document.addEventListener('visibilitychange', () => autoRefresh(60000));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // 分頁列和頁首的插圖
 if (window.ICONS) {
-  const TAB_ICONS = { money: 'piggy', plan: 'cal', places: 'onigiri', pack: 'bag', notes: 'memo' };
+  const TAB_ICONS = { money: 'piggy', plan: 'cal', places: 'onigiri', pack: 'suitcase', notes: 'memo' };
   document.querySelectorAll('#tabs [data-view] .ti').forEach((el) => { el.innerHTML = ICONS[TAB_ICONS[el.parentElement.dataset.view]] || ''; });
   const sm = document.querySelector('.hero-snowman');
   if (sm) sm.innerHTML = ICONS.snowman;

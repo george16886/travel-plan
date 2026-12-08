@@ -24,12 +24,11 @@
     // 飯糰（美食景點）
     onigiri: svg(`<path d="M16 4c3 0 13 15.5 13 20 0 3-3 4.5-13 4.5S3 27 3 24C3 19.5 13 4 16 4z" fill="#fff" stroke="#cfdbe6" stroke-width="1.3"/>
       <rect x="10.5" y="20.5" width="11" height="8" rx="1.5" fill="${D}"/>${face(12.8, 19.2, 14.5, [10.3, 21.7])}`),
-    // 旅行包（行李）
-    bag: svg(`<path d="M12 8.5V6.5a4 4 0 0 1 8 0v2" fill="none" stroke="${D}" stroke-width="2" stroke-linecap="round"/>
-      <rect x="5" y="8" width="22" height="20.5" rx="7.5" fill="#8fd8c8"/>
-      <rect x="9" y="19" width="14" height="8" rx="3.5" fill="#62bfae"/><rect x="14.3" y="18" width="3.4" height="3.6" rx="1" fill="#ffd27a"/>
-      <path d="M5.5 14h-1.5M27.5 14H26" stroke="#62bfae" stroke-width="2" stroke-linecap="round"/>
-      ${face(12.5, 19.5, 12.8, [10, 22])}`),
+    // 行李箱（行李）
+    suitcase: svg(`<path d="M12 8V5.5A1.5 1.5 0 0 1 13.5 4h5A1.5 1.5 0 0 1 20 5.5V8" fill="none" stroke="${D}" stroke-width="2"/>
+      <circle cx="9" cy="28.3" r="1.6" fill="${D}"/><circle cx="23" cy="28.3" r="1.6" fill="${D}"/>
+      <rect x="4" y="8" width="24" height="19" rx="5" fill="#ffd27a"/><rect x="8.6" y="8" width="2.2" height="19" fill="#f5ab45"/><rect x="21.2" y="8" width="2.2" height="19" fill="#f5ab45"/>
+      ${eyes(14, 18, 16)}${smile(16, 18.3)}`),
     // 筆記本（備註）
     memo: svg(`<rect x="5" y="4" width="19" height="24" rx="4" fill="#b8e6c9"/><path d="M9 10h11M9 14h7" stroke="#6fbf8e" stroke-width="2" stroke-linecap="round"/>
       ${face(11.5, 17.5, 20, [9.3, 19.7])}
@@ -86,7 +85,7 @@
       <path d="M3 23h26" stroke="#a487d8" stroke-width="2.2" stroke-linecap="round"/><path d="M8 27h16" stroke="#cdb8ef" stroke-width="2" stroke-linecap="round"/>
       <path d="M11.8 17.5q1.2 1.2 2.4 0M17.8 17.5q1.2 1.2 2.4 0" fill="none" stroke="${D}" stroke-width="1.3" stroke-linecap="round"/>
       ${smile(16, 20.2, 2)}`),
-    snow: svg(`<g stroke="#7cb8f0" stroke-width="2.2" stroke-linecap="round">
+    snow: svg(`<g fill="none" stroke="#7cb8f0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M16 3v26M4.7 9.5l22.6 13M4.7 22.5l22.6-13"/>
       <path d="M13 5.5l3 2.5 3-2.5M13 26.5l3-2.5 3 2.5M5.5 13l3.6-.8-1-3.6M26.5 19l-3.6.8 1 3.6M5.5 19l3.6.8-1 3.6M26.5 13l-3.6-.8 1-3.6"/></g>
       <circle cx="16" cy="16" r="5.5" fill="#fff" stroke="#7cb8f0" stroke-width="1.6"/>${eyes(14.2, 17.8, 15.6, 0.9)}`),
@@ -98,4 +97,23 @@
       ${eyes(14, 18, 11.4, 1)}<path d="M16 12.6l3 .8-3 .8z" fill="#ff9f43"/>${blush(12.5, 19.5, 13.6, 1.2)}
       <circle cx="16" cy="22" r="1" fill="#7cb8f0"/><circle cx="16" cy="25.5" r="1" fill="#7cb8f0"/>`),
   };
+
+  // 雲：先畫粗邊再蓋上填色，接縫才不會有線
+  const CLOUD = '<circle cx="11" cy="17" r="6"/><circle cx="18" cy="13" r="7.5"/><circle cx="24" cy="18" r="5"/><rect x="6" y="17" width="23" height="7" rx="3.5"/>';
+  const cloud = (fill = '#fff', dy = 0, faceOn = true, dx = 0) =>
+    `<g transform="translate(${dx} ${dy})"><g fill="#b9cadb" stroke="#b9cadb" stroke-width="2.6">${CLOUD}</g><g fill="${fill}">${CLOUD}</g>` +
+    (faceOn ? eyes(14.5, 20.5, 18, 1.2) + smile(17.5, 20, 2.4) + blush(12, 23, 20.2, 1.4) : '') + '</g>';
+  const drop = (x, y) => `<path d="M${x} ${y}c-1.4 2-1.9 3-1.9 3.8a1.9 1.9 0 0 0 3.8 0c0-.8-.5-1.8-1.9-3.8z" fill="#5fa8ea"/>`;
+  const flake = (x, y) => `<path d="M${x} ${y - 2.4}v4.8M${x - 2.1} ${y - 1.2}l4.2 2.4M${x - 2.1} ${y + 1.2}l4.2-2.4" stroke="#7cb8f0" stroke-width="1.5" stroke-linecap="round"/>`;
+  const miniSun = '<g stroke="#ffb84d" stroke-width="2" stroke-linecap="round"><path d="M25 1.5v2M30.5 7.5h-2M20.6 3.1l1.3 1.3M29.4 3.1l-1.3 1.3M29.4 11.9l-1.3-1.3"/></g><circle cx="25" cy="7.5" r="4.6" fill="#ffd76a"/>';
+  Object.assign(window.ICONS, {
+    'w-sun': window.ICONS.sun,
+    'w-partly': svg(miniSun + cloud('#fff', 3, true, -2)),
+    'w-cloudy': svg(cloud('#eef3f8', 1)),
+    'w-fog': svg(cloud('#eef3f8', -3) + '<path d="M6 26h20M10 29.5h15" stroke="#b9cadb" stroke-width="2.2" stroke-linecap="round"/>'),
+    'w-drizzle': svg(miniSun + cloud('#fff', -1, true, -2) + drop(12, 25) + drop(19, 26)),
+    'w-rain': svg(cloud('#e2ecf6', -3) + drop(10.5, 23.5) + drop(17, 25) + drop(23.5, 23.5)),
+    'w-snow': svg(cloud('#fff', -3) + flake(11, 26) + flake(17.5, 28.5) + flake(24, 26)),
+    'w-thunder': svg(cloud('#d7e0ea', -3) + '<path d="M17.5 20.5l-4 6h3.5l-2 5 6-7.5h-3.5l2.5-3.5z" fill="#ffd27a" stroke="#f0a93a" stroke-width=".8" stroke-linejoin="round"/>' + drop(9.5, 24) + drop(25, 24)),
+  });
 })();
