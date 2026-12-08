@@ -702,6 +702,13 @@ function directionsUrl(stops) {
 
 /* ---------- 總覽地圖：所有天的路線，一天一個顏色 ---------- */
 
+// 水滴形地圖標記：彩色水滴 + 白邊，裡面放數字或小圖示
+const PIN_COLORS = { item: '#4a90d9', done: '#b3bfcb', hotel: '#ff7f8e', airport: '#7a86e0', food: '#ff9f43', spot: '#3cc08a' };
+const dropIcon = (color, inner, cls = '') => L.divIcon({
+  className: 'pin-plain',
+  html: `<span class="drop ${cls}" style="--c:${color}"><b>${inner}</b></span>`,
+  iconSize: [32, 38], iconAnchor: [16, 35], popupAnchor: [0, -32],
+});
 const DAY_COLORS = ['#2f80c9', '#e2574c', '#1f9d6b', '#e8930c', '#8e6cc9', '#d6539a', '#159aa8', '#9c6b3f', '#4f63d8', '#6c7a89'];
 const dayColor = (i) => DAY_COLORS[i % DAY_COLORS.length];
 
@@ -756,8 +763,8 @@ async function drawOverviewMap(box, missing, routes) {
       const isItem = x.kind === 'item';
       // 行程點用當天的顏色（已打勾的變灰）；住宿、機場沿用固定樣式
       const icon = isItem
-        ? L.divIcon({ className: 'pin-plain', html: `<span class="pin-dot" style="background:${x.done ? '#9aa8b5' : color}">${i + 1}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] })
-        : L.divIcon({ className: 'pin ' + (x.kind === 'airport' ? 'pin-airport' : 'pin-hotel'), html: `<span>${x.kind === 'airport' ? '✈️' : '🏠'}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+        ? dropIcon(x.done ? PIN_COLORS.done : color, i + 1)
+        : dropIcon(PIN_COLORS[x.kind === 'airport' ? 'airport' : 'hotel'], x.kind === 'airport' ? '✈️' : '🏠', 'emoji');
       const m = L.marker(ll, { icon, zIndexOffset: isItem ? 100 : 0 }).addTo(map);
       m.bindPopup(h('div', { class: 'pop' },
         h('b', null, isItem ? `${md(d.date)} D${i + 1}・${x.name}` : `${x.label === '抵達機場' || x.label === '出發機場' ? '' : '住宿：'}${x.name}`),
@@ -810,9 +817,8 @@ async function drawDayMap(box, missing, stops) {
   pts.forEach((x) => {
     const ll = [x.g.lat, x.g.lng];
     latlngs.push(ll);
-    const html = x.kind === 'hotel' ? '<span>🏠</span>' : x.kind === 'airport' ? '<span>✈️</span>' : `<span>${x.n}</span>`;
-    const cls = { hotel: 'pin-hotel', airport: 'pin-airport' }[x.kind] || (x.done ? 'pin-done' : 'pin-item');
-    const icon = L.divIcon({ className: 'pin ' + cls, html, iconSize: [30, 30], iconAnchor: [15, 15] });
+    const emoji = { hotel: '🏠', airport: '✈️' }[x.kind];
+    const icon = dropIcon(PIN_COLORS[x.kind === 'item' ? (x.done ? 'done' : 'item') : x.kind], emoji || x.n, emoji ? 'emoji' : '');
     const pop = h('div', { class: 'pop' }, h('b', null, x.kind === 'item' ? `${x.n}. ${x.name}` : `${x.label}：${x.name}`),
       h('div', null, h('a', { href: x.link || mapUrl(x.q), target: '_blank', rel: 'noopener' }, '在 Google 地圖開啟')));
     L.marker(ll, { icon }).addTo(map).bindPopup(pop);
@@ -1249,7 +1255,7 @@ async function updatePlacesMap(shown, P, missing, sel) {
     const g = geoCache[x.q];
     if (!g) return;
     const ll = [g.lat, g.lng];
-    const icon = L.divIcon({ className: 'pin pin-' + (x.kind === 'hotel' ? 'hotel' : x.kind), html: `<span>${{ hotel: '🏠', food: '🍜', spot: '📍' }[x.kind]}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+    const icon = dropIcon(PIN_COLORS[x.kind] || PIN_COLORS.item, { hotel: '🏠', food: '🍜', spot: '📸' }[x.kind] || '📍', 'emoji');
     const pop = h('div', { class: 'pop' }, h('b', null, x.name), x.sub ? h('div', { class: 'muted' }, x.sub) : null,
       h('div', { class: 'pop-links' },
         h('a', { href: x.link || mapUrl(x.q), target: '_blank', rel: 'noopener' }, 'Google 地圖'),
@@ -1801,7 +1807,9 @@ document.getElementById('editDone').addEventListener('click', () => setEdit(fals
 document.getElementById('refreshBtn').addEventListener('click', () => {
   if (queue.ops.length) return toast('還有修改在儲存中，請稍候');
   load._last = Date.now();
-  load(true);
+  const btn = document.getElementById('refreshBtn');
+  btn.classList.add('spinning');
+  Promise.resolve(load(true)).catch(() => {}).finally(() => setTimeout(() => btn.classList.remove('spinning'), 400));
 });
 window.addEventListener('beforeunload', (e) => { if (queue.ops.length || queue.busy) { e.preventDefault(); e.returnValue = ''; } });
 // 自動更新：畫面開著時每隔 REFRESH_MINUTES 分鐘抓一次；切回這個分頁時超過 1 分鐘也會抓。

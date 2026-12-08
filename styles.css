@@ -37,7 +37,7 @@ button { cursor: pointer; }
   background: linear-gradient(160deg, #0f2740 0%, var(--navy) 45%, var(--navy-2) 100%);
   padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 22px;
 }
-.hero-inner { position: relative; max-width: 1100px; margin: 0 auto; }
+.hero-inner { position: relative; max-width: 1100px; margin: 0 auto; padding-right: 56px; }
 .hero h1 { margin: 10px 0 4px; font-size: clamp(1.4rem, 5vw, 2rem); letter-spacing: 0.02em; }
 .subtitle { margin: 0; opacity: 0.9; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .badge { background: rgba(255, 255, 255, 0.18); border-radius: 999px; padding: 1px 10px; font-weight: 600; }
@@ -49,14 +49,21 @@ button { cursor: pointer; }
   right: max(12px, calc((100vw - 1100px) / 2 + 12px));
 }
 .icon-btn {
-  width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(22, 50, 79, 0.82); color: #fff; font-size: 1.05rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  background: linear-gradient(160deg, #ffffff 0%, #e6f1fc 100%); color: var(--navy);
+  box-shadow: 0 4px 12px rgba(10, 30, 55, 0.28), inset 0 -3px 0 rgba(47, 128, 201, 0.12);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
-.icon-btn:hover { background: rgba(36, 82, 122, 0.95); }
-body.editing #editBtn { background: #fff6d8; border-color: #e3d48f; }
-.hero-top { min-height: 40px; }
+.icon-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(10, 30, 55, 0.32), inset 0 -3px 0 rgba(47, 128, 201, 0.12); }
+.icon-btn:active { transform: scale(0.92); }
+#refreshBtn { color: #2f80c9; }
+#editBtn { color: #e2774c; }
+#refreshBtn.spinning svg { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+body.editing #editBtn { background: linear-gradient(160deg, #fff8dc, #ffe7a3); border-color: #ffd866; color: #b86a00; }
+.hero-top { min-height: 46px; }
 .status { font-size: 0.78rem; opacity: 0.85; }
 .status.live { color: #9ff0c9; opacity: 1; }
 
@@ -71,8 +78,19 @@ body.editing #editBtn { background: #fff6d8; border-color: #e3d48f; }
   background-size: 320px 140px;
   animation: snow 14s linear infinite;
 }
+.hero-hills {
+  position: absolute; left: -5%; right: -5%; bottom: -1px; height: 26px; pointer-events: none;
+  background:
+    radial-gradient(60% 100% at 20% 100%, rgba(255, 255, 255, 0.16) 60%, transparent 61%),
+    radial-gradient(50% 90% at 75% 100%, rgba(255, 255, 255, 0.12) 60%, transparent 61%);
+}
+.hero-snowman {
+  position: absolute; right: max(18px, calc((100vw - 1100px) / 2 + 18px)); bottom: 6px; font-size: 2.6rem; pointer-events: none;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25)); animation: wobble 4s ease-in-out infinite; transform-origin: 50% 100%;
+}
+@keyframes wobble { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
 @keyframes snow { from { background-position: 0 0; } to { background-position: 60px 140px; } }
-@media (prefers-reduced-motion: reduce) { .snow { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .snow, .hero-snowman, .tabs button.active span, #refreshBtn.spinning svg { animation: none; } }
 
 /* ---------- 分頁列：手機在底部，桌機在上方 ---------- */
 .tabs {
@@ -85,9 +103,13 @@ body.editing #editBtn { background: #fff6d8; border-color: #e3d48f; }
   flex: 1; border: 0; background: none; padding: 7px 0 8px; font-size: 0.72rem; color: var(--muted);
   display: flex; flex-direction: column; align-items: center; gap: 1px;
 }
-.tabs button span { font-size: 1.25rem; line-height: 1.2; filter: grayscale(0.7); opacity: 0.75; }
+.tabs button span {
+  font-size: 1.3rem; line-height: 1; display: grid; place-items: center; width: 44px; height: 30px; border-radius: 999px;
+  filter: grayscale(0.6); opacity: 0.7; transition: background 0.2s, transform 0.2s;
+}
 .tabs button.active { color: var(--navy); font-weight: 700; }
-.tabs button.active span { filter: none; opacity: 1; }
+.tabs button.active span { filter: none; opacity: 1; background: linear-gradient(160deg, #e3f0fd, #cfe4fa); animation: hop 0.35s ease; }
+@keyframes hop { 40% { transform: translateY(-4px) scale(1.12); } 100% { transform: none; } }
 
 @media (min-width: 900px) {
   body { padding-bottom: 30px; }
@@ -96,7 +118,7 @@ body.editing #editBtn { background: #fff6d8; border-color: #e3d48f; }
     border-top: 0; border-bottom: 1px solid var(--ice-2); padding: 6px;
   }
   .tabs button { flex: 0 0 auto; flex-direction: row; gap: 6px; padding: 8px 18px; border-radius: 999px; font-size: 0.95rem; }
-  .tabs button span { font-size: 1.05rem; }
+  .tabs button span { font-size: 1.05rem; width: auto; height: auto; background: none !important; animation: none !important; }
   .tabs button.active { background: var(--ice); }
 }
 
@@ -419,6 +441,15 @@ button.btn { border: 0; cursor: pointer; }
 .leaflet-div-icon.pin-food { background: var(--warm); }
 .leaflet-div-icon.pin-spot { background: var(--good); }
 .leaflet-div-icon.pin-plain { background: none; border: 0; }
+.drop {
+  position: absolute; left: 2px; top: 1px; width: 28px; height: 28px; box-sizing: border-box;
+  display: grid; place-items: center; background: var(--c);
+  border: 2.5px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  box-shadow: -1px 3px 6px rgba(20, 40, 70, 0.35);
+}
+.drop b { transform: rotate(45deg); color: #fff; font-size: 13px; font-weight: 800; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2); }
+.drop.emoji b { font-size: 14px; text-shadow: none; }
+.leaflet-marker-icon:hover .drop { filter: brightness(1.08); }
 .pin-dot {
   display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
   color: #fff; font-weight: 700; font-size: 13px; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
