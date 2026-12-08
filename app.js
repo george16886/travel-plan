@@ -13,7 +13,7 @@ const state = {
   view: (location.hash.slice(1) || 'money'), // 首頁是記帳
   day: null, // 目前選的日期欄（0 起算），'all' 表示總覽
   edit: false,
-  placeFilter: { q: '', kind: 'all', region: 'all' },
+  placeFilter: { q: '', kind: 'all', region: 'all', day: 'all', onlyPlanned: false },
   weather: {},
   flightDraft: null,
   needsRender: false,
@@ -946,17 +946,19 @@ const PM = { el: null, map: null, layer: null, markers: new Map(), sig: '' };
 const placeQuery = (p) => p.addr?.v || p.local?.v || `${p.name.v} ${p.region?.v || ''}`.trim();
 const placeKey = (p) => `${p.sheet}:${p.r}`;
 
-function placesMapCard(shown, P) {
+function placesMapCard(shown, P, sel) {
   if (!PM.el) PM.el = h('div', { class: 'day-map places-map' }, h('p', { class: 'muted map-msg' }, '地圖載入中…'));
   const missing = h('div', { class: 'map-missing muted' });
-  state.afterRender.push(() => updatePlacesMap(shown, P, missing));
+  state.afterRender.push(() => updatePlacesMap(shown, P, missing, sel));
   return h('section', { class: 'card', id: 'placesMapCard' },
     h('h2', null, '🗺️ 地圖', h('small', { class: 'muted' }, `  ${shown.length} 個地點・🍜 吃 📍 景點 🏠 住宿`)),
     PM.el, missing);
 }
 
-async function updatePlacesMap(shown, P, missing) {
-  const stays = P.stays.map((s) => ({ kind: 'hotel', name: s.hotel?.v || s.name.v, sub: s.name.v, q: s.addr?.v || s.name.v, link: s.hotel?.l }));
+async function updatePlacesMap(shown, P, missing, sel) {
+  // 選了日期：只放那天早上出發和晚上要住的地方
+  const dayStays = sel ? P.stays.filter((s) => (sel.c - 1 >= s.s && sel.c - 1 <= s.e) || (sel.c >= s.s && sel.c <= s.e)) : P.stays;
+  const stays = dayStays.map((s) => ({ kind: 'hotel', name: s.hotel?.v || s.name.v, sub: s.name.v, q: s.addr?.v || s.name.v, link: s.hotel?.l }));
   const pts = shown.map((p) => ({
     kind: p.sheet === '吃' ? 'food' : 'spot', key: placeKey(p), name: p.name.v,
     sub: [p.cat, p.local?.v, p.addr?.v].filter(Boolean).join('・'), q: placeQuery(p), link: isMapLink(p.name.l) ? p.name.l : null,
@@ -1019,27 +1021,37 @@ function renderPlaces() {
   const regions = [...new Set(list.map((p) => p.region?.v).filter(Boolean))];
   const cats = [...new Set(list.map((p) => p.cat).filter(Boolean))];
   const q = F.q.toLowerCase();
+  const P = parsePlan();
+  const { days, rPlan } = P;
+  const sel = F.day === 'all' ? null : days.find((d) => d.c === F.day) || null;
   const shown = list.filter((p) =>
     (F.kind === 'all' || p.sheet === F.kind || p.cat === F.kind) &&
     (F.region === 'all' || p.region?.v === F.region) &&
+    (!sel || plannedOn(p, sel) || (!F.onlyPlanned && inDayRegion(p, sel))) &&
     (!q || [p.name.v, p.local?.v, p.addr?.v, p.cat, p.region?.v].some((x) => (x || '').toLowerCase().includes(q))));
+  // 已排入行程的排前面
+  if (sel) shown.sort((a, b) => plannedOn(b, sel) - plannedOn(a, sel));
 
   const search = h('input', { class: 'search', type: 'search', placeholder: '搜尋名稱、地址…', value: F.q });
   search.addEventListener('input', () => { F.q = search.value; const pos = search.selectionStart; render(); const s = document.querySelector('.search'); s.focus(); s.setSelectionRange(pos, pos); });
   const chip = (key, v, label) => h('button', { class: 'tag' + (F[key] === v ? ' active' : ''), onclick: () => { F[key] = v; render(); } }, label);
 
-  const P = parsePlan();
-  const { days, rPlan } = P;
+  const dayChip = (v, label, extra) => h('button', { class: 'tag' + (F.day === v ? ' active' : ''), onclick: () => { F.day = v; render(); } }, label, extra);
   return [
     h('div', { class: 'filters card' },
       search,
+      h('div', { class: 'tags day-tags' }, dayChip('all', '📅 所有日期'),
+        days.map((d) => dayChip(d.c, `${md(d.date)} ${WEEK[d.date.getDay()]}`, d.region?.v ? h('small', null, ' ' + shortRegion(d.region.v)) : null))),
+      sel ? h('label', { class: 'only-planned' }, h('input', { type: 'checkbox', checked: F.onlyPlanned, onchange: (e) => { F.onlyPlanned = e.target.checked; render(); } }),
+        ` 只看已排入 ${md(sel.date)} 行程的`) : null,
       h('div', { class: 'tags' }, chip('kind', 'all', '全部'), chip('kind', '吃', '🍜 吃'), chip('kind', '景點', '🏔️ 景點'), cats.map((c) => chip('kind', c, c))),
       regions.length > 1 ? h('div', { class: 'tags' }, chip('region', 'all', '所有地區'), regions.map((r) => chip('region', r, r))) : null),
-    placesMapCard(shown, P),
+    placesMapCard(shown, P, sel),
     shown.length ? h('div', { class: 'place-grid' }, shown.map((p) => h('article', { class: 'card place' },
       h('div', { class: 'place-head' },
         h('span', { class: 'pill ' + (p.sheet === '吃' ? 'food' : 'spot') }, p.sheet === '吃' ? (p.cat || '吃') : (p.cat || '景點')),
-        p.region?.v && !state.edit ? h('span', { class: 'pill' }, p.region.v) : null),
+        p.region?.v && !state.edit ? h('span', { class: 'pill' }, p.region.v) : null,
+        days.filter((d) => plannedOn(p, d)).map((d) => h('span', { class: 'pill planned' }, `📌 ${md(d.date)}`))),
       h('h3', null, field(p.name, { placeholder: '名稱' })),
       p.local ? h('div', { class: 'jp' }, field(p.local, { placeholder: '當地語言名稱', noLink: true })) : null,
       state.edit && p.region ? h('div', null, field(p.region, { placeholder: '地區，例如：小樽市', noLink: true })) : null,
@@ -1049,6 +1061,11 @@ function renderPlaces() {
         h('a', { class: 'btn', href: isMapLink(p.name.l) ? p.name.l : mapUrl(p.addr?.v || p.local?.v || p.name.v), target: '_blank', rel: 'noopener' }, '📍 地圖'),
         h('a', { class: 'btn', href: 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(p.addr?.v || p.local?.v || p.name.v), target: '_blank', rel: 'noopener' }, '🧭 導航'),
         h('button', { class: 'btn', onclick: () => showOnMap(p) }, '🗺️ 地圖上看'),
+        sel && !plannedOn(p, sel) && rPlan >= 0 && !state.edit ? h('button', { class: 'btn add-day', onclick: () => {
+          if (!ensureToken()) return;
+          queueOps([{ op: 'append', sheet: '行程表', col: sel.c + 1, startRow: rPlan + 2, v: p.name.v, l: p.name.l || undefined }], { now: true, reload: true });
+          toast(`已把「${p.name.v}」排進 ${md(sel.date)}`);
+        } }, `＋ 排入 ${md(sel.date)}`) : null,
         state.edit ? addToDay(p, days, rPlan) : null,
         state.edit ? h('button', { class: 'del', title: '刪除這筆', onclick: () => {
           if (!confirm(`從「${p.sheet}」刪除「${p.name.v}」？`)) return;
@@ -1057,6 +1074,22 @@ function renderPlaces() {
     state.edit ? addPlaceForm(groups) : null,
   ];
 }
+
+/** 這個地點是否已排入某天的行程（行程文字去掉 ✅ 和開頭時間後，跟名稱或當地名稱相同） */
+function plannedOn(p, d) {
+  const names = [p.name.v, p.local?.v].filter(Boolean);
+  return d.items.some((it) => {
+    const t = stripDone(it.v).trim();
+    const t2 = t.replace(/^\d{1,2}[:：]\d{2}\s*[-~～]?\s*(\d{1,2}[:：]\d{2})?\s*/, '').trim();
+    return names.includes(t) || names.includes(t2);
+  });
+}
+/** 地點的地區（例如「小樽市」）是否出現在那天的區域文字裡（例如「北海道 札幌市 -> 小樽市」） */
+function inDayRegion(p, d) {
+  const r = (p.region?.v || '').trim();
+  return !!r && (d.region?.v || '').includes(r);
+}
+const shortRegion = (v) => v.replace(/北海道\s*/g, '').replace(/\s*->\s*/g, '→');
 
 function addToDay(p, days, rPlan) {
   const sel = h('select', { class: 'mini' }, h('option', { value: '' }, '＋ 排入…'), days.map((d) => h('option', { value: d.c }, md(d.date))));
