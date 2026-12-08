@@ -1035,7 +1035,8 @@ function renderPlan() {
 function renderOverview(P) {
   const { days, flights, stays } = P;
   const out = h('div', { class: 'overview' });
-  out.append(overviewMapCard(P));
+  const map = overviewMapCard(P); // 一個地點都沒有時是 null
+  if (map) out.append(map);
   if (flights.length || state.edit) out.append(h('section', { class: 'card' },
     h('h2', null, ico('plane'), '航班'),
     flights.map((f) => flightCard(f, days)),

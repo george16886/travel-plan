@@ -421,3 +421,224 @@ function columnLetter_(col) {
   while (col > 0) { var m = (col - 1) % 26; s = String.fromCharCode(65 + m) + s; col = Math.floor((col - 1) / 26); }
   return s;
 }
+
+/* =====================================================================
+ * 產生範本試算表（給第一次使用的人）
+ *
+ *  1. 開一份「空白」Google 試算表 → 擴充功能 → Apps Script
+ *  2. 把這整個檔案貼上，改下面 TEMPLATE 的設定，儲存
+ *  3. 上方函式選單選 setupTemplate → 執行（第一次要授權）
+ *  4. 回到試算表，7 個分頁、欄位、記帳公式、範例資料都建好了
+ *  5. 照檔案最上面的步驟 2～4 設定 EDIT_TOKEN、部署網頁應用程式
+ *
+ * 已經有資料的分頁不會被覆蓋：同名分頁裡有東西時會直接停下來。
+ * ===================================================================== */
+var TEMPLATE = {
+  title: '我的旅行',                       // 試算表名稱，也是網頁標題
+  start: '2027-03-01',                      // 出發日（yyyy-MM-dd）
+  days: 5,                                  // 共幾天
+  people: ['小明', '小華', '小美', '阿強'],  // 成員（記帳用，2～8 人）
+  region: '東京都',                          // 每天預設的「區域」（網頁靠這裡對 config.js 的 PLACES 查天氣）
+  sample: true,                             // 要不要放範例資料（看懂格式後可以刪掉）
+};
+
+function setupTemplate() {
+  var T = TEMPLATE;
+  var ss = SpreadsheetApp.getActive();
+  if (!ss) throw new Error('請從試算表的「擴充功能 → Apps Script」打開這個專案再執行');
+  if (!(T.days >= 1 && T.days <= 60)) throw new Error('TEMPLATE.days 要在 1～60 之間');
+  if (!(T.people && T.people.length >= 1 && T.people.length <= 8)) throw new Error('TEMPLATE.people 要有 1～8 個人');
+  var start = new Date(T.start + 'T00:00:00');
+  if (isNaN(start)) throw new Error('TEMPLATE.start 的日期格式要像 2027-03-01');
+
+  // 先檢查，全部沒問題才開始建，避免建到一半
+  SHEETS.forEach(function (name) {
+    var sh = ss.getSheetByName(name);
+    if (sh && sh.getLastRow() > 0) throw new Error('「' + name + '」分頁已經有資料，為了不覆蓋，已停止。請用空白試算表，或先刪掉這個分頁。');
+  });
+  var blanks = ss.getSheets().filter(function (sh) { return SHEETS.indexOf(sh.getName()) < 0 && sh.getLastRow() === 0; });
+
+  var get = function (name) { return ss.getSheetByName(name) || ss.insertSheet(name); };
+  tplPlan_(get('行程表'), T, start);
+  tplMoney_(get('記帳'), T, start);
+  tplPlaces_(get('吃'), get('景點'), T);
+  tplPack_(get('物品'), T);
+  tplPhrases_(get('日常用語'), T);
+  tplNotes_(get('備註'), T);
+
+  // 分頁照網頁的順序排，刪掉原本空白的「工作表1」
+  SHEETS.forEach(function (name, i) { ss.setActiveSheet(ss.getSheetByName(name)); ss.moveActiveSheet(i + 1); });
+  blanks.forEach(function (sh) { if (ss.getSheets().length > 1) ss.deleteSheet(sh); });
+  ss.setActiveSheet(ss.getSheetByName('行程表'));
+  if (T.title) ss.rename(T.title);
+  SpreadsheetApp.flush();
+
+  // 記帳的分攤公式、分類小計（和舊試算表升級用的是同一個函式）
+  setupExpenseSplit();
+  Logger.log('✅ 範本建好了：' + SHEETS.join('、'));
+  Logger.log('下一步：專案設定 → 指令碼屬性加 EDIT_TOKEN，再「部署 → 新增部署作業 → 網頁應用程式」');
+}
+
+function tplLink_(text, query) {
+  return SpreadsheetApp.newRichTextValue().setText(text)
+    .setLinkUrl('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query || text)).build();
+}
+
+function tplLabels_(sh, rows) {
+  rows.forEach(function (r) { sh.getRange(r, 1).setFontWeight('bold').setBackground('#eef4fa'); });
+}
+
+/** 行程表：第 1 列日期，A 欄是標籤（區域、天上交通、路上交通、住宿…、行程） */
+function tplPlan_(sh, T, start) {
+  var n = T.days;
+  var R = { region: 2, air: 4, ground: 10, groundPrice: 13, stay: 15, hotel: 17, addr: 18, people: 19, stayPrice: 20, plan: 22 };
+  var dates = [];
+  for (var i = 0; i < n; i++) { var d = new Date(start); d.setDate(d.getDate() + i); dates.push(d); }
+  sh.getRange(1, 2, 1, n).setValues([dates]).setNumberFormat('m/d (ddd)').setFontWeight('bold');
+  sh.getRange(1, 1).setValue('日期').setFontWeight('bold');
+  var labels = [[R.region, '區域'], [R.air, '天上交通'], [R.ground, '路上交通'], [R.groundPrice, 'Price (NT$)'],
+    [R.stay, '住宿'], [R.hotel, '酒店'], [R.addr, '地址'], [R.people, '人數'], [R.stayPrice, 'Price (NT$)'], [R.plan, '行程']];
+  labels.forEach(function (x) { sh.getRange(x[0], 1).setValue(x[1]); });
+  tplLabels_(sh, labels.map(function (x) { return x[0]; }));
+  sh.getRange(R.region, 2, 1, n).setValues([dates.map(function () { return T.region || ''; })]);
+
+  // 住宿：每一段住宿把那幾天的儲存格合併（網頁靠合併範圍判斷住哪幾晚）
+  var nights = Math.max(1, n - 1);
+  var half = nights >= 2 ? Math.ceil(nights / 2) : nights;
+  var stays = nights >= 2 ? [[2, half], [2 + half, nights - half]] : [[2, 1]];
+  stays.forEach(function (s) {
+    for (var r = R.stay; r <= R.stayPrice; r++) if (s[1] > 1) sh.getRange(r, s[0], 1, s[1]).merge();
+  });
+
+  if (T.sample) {
+    // 去程：出發 / 抵達兩欄一組，放在第一天；回程放在最後一天和它右邊那欄（3 天以上才放，否則會和去程撞欄）
+    var fl = [['範例航空', 'XX123'], ['09:00', '13:00'], ['桃園 (TPE)', '成田 (NRT)'], ['T1', 'T2']];
+    sh.getRange(R.air + 1, 2, 4, 2).setValues(fl);
+    if (n >= 3) sh.getRange(R.air + 1, n + 1, 4, 2).setValues([['範例航空', 'XX456'], ['15:00', '18:00'], ['成田 (NRT)', '桃園 (TPE)'], ['T2', 'T1']]);
+    sh.getRange(R.ground, 2, 2, 1).setValues([['機場 → 飯店：成田特快'], ['（一格寫一段交通）']]);
+    sh.getRange(R.groundPrice, 2).setValue(1500);
+    var hotels = [['範例飯店 A（點兩下改名字，可以貼訂房連結）', '淺草', '東京都台東区浅草1丁目', 4, 12000],
+      ['範例飯店 B', '新宿', '東京都新宿区西新宿1丁目', 4, 15000]];
+    stays.forEach(function (s, i) {
+      var h = hotels[i] || hotels[0];
+      sh.getRange(R.stay, s[0]).setValue(i === 0 ? '1 hour 20 mins' : '40 mins'); // 從上一站到這間住宿的交通時間（網頁顯示「從上一站約…」）
+      sh.getRange(R.stay + 1, s[0]).setValue(h[0]);
+      sh.getRange(R.hotel, s[0]).setValue(h[1]);
+      sh.getRange(R.addr, s[0]).setValue(h[2]);
+      sh.getRange(R.people, s[0]).setValue(h[3]);
+      sh.getRange(R.stayPrice, s[0]).setValue(h[4]);
+    });
+    var themes = ['抵達', '市區散步', '購物', '自由活動', '回家'];
+    var items = [['15:00 Check-in', '淺草寺'], ['東京晴空塔', '築地場外市場'], ['澀谷 Sky', '明治神宮'], ['上野公園'], []];
+    for (var c = 0; c < n; c++) {
+      var t = c === n - 1 ? themes[4] : themes[Math.min(c, 3)];
+      sh.getRange(R.plan, c + 2).setValue(t);
+      var its = c === n - 1 ? [] : (items[c] || []);
+      its.forEach(function (x, k) { sh.getRange(R.plan + 1 + k, c + 2).setRichTextValue(tplLink_(x, x + ' ' + (T.region || ''))); });
+    }
+  }
+  sh.setFrozenRows(1);
+  sh.setFrozenColumns(1);
+  sh.setColumnWidth(1, 110);
+  sh.setColumnWidths(2, n + 1, 170);
+}
+
+/** 記帳：第 1 列成員 + TOTAL，第 2～4 列應付 / 已付 / 差額，第 5 列標題，之後是分類和明細 */
+function tplMoney_(sh, T, start) {
+  var P = T.people, n = P.length;
+  var p0 = 3, pN = p0 + n - 1, split = pN + 1, total = pN + 2;
+  var L = columnLetter_;
+  sh.getRange(1, p0, 1, n).setValues([P]).setFontWeight('bold');
+  sh.getRange(1, total).setValue('TOTAL').setFontWeight('bold');
+  sh.getRange(2, 2, 3, 1).setValues([['應付（依分攤）'], ['total spent'], ['balance']]);
+  for (var c = p0; c <= pN; c++) sh.getRange(3, c).setFormula('=SUM(' + L(c) + '6:' + L(c) + ')');
+  sh.getRange(3, total).setFormula('=SUM(' + L(p0) + '3:' + L(pN) + '3)');
+  sh.getRange(4, total).setFormula('=' + L(total) + '3-' + L(total) + '2');
+  sh.getRange(5, 1, 1, 2).setValues([['日期', 'item']]);
+  sh.getRange(5, split).setValue('分攤');
+  sh.getRange(5, total).setValue('備註');
+  sh.getRange(5, 1, 1, total).setFontWeight('bold').setBackground('#eef4fa');
+  sh.getRange(2, p0, 3, n + 2).setNumberFormat('#,##0');
+
+  var secs = ['住', '行', '吃', '玩', '買'];
+  var r = 7;
+  var day = function (k) { var d = new Date(start); d.setDate(d.getDate() + k); return d; };
+  secs.forEach(function (s) {
+    sh.getRange(r, 1).setValue(s).setFontWeight('bold');
+    r++;
+    if (T.sample && s === '住') {
+      // 沒填日期 = 行前就付的；分攤空白 = 所有人平分
+      sh.getRange(r, 2).setValue('（範例）飯店訂金');
+      sh.getRange(r, p0).setValue(12000);
+      sh.getRange(r, total).setValue('分攤空白就是大家平分');
+      r++;
+    }
+    if (T.sample && s === '吃') {
+      sh.getRange(r, 1).setValue(day(0));
+      sh.getRange(r, 2).setValue('（範例）拉麵');
+      sh.getRange(r, Math.min(p0 + 1, pN)).setValue(800);
+      if (n >= 2) sh.getRange(r, split).setValue(P.slice(0, 2).join(','));
+      sh.getRange(r, total).setValue('只有前兩個人吃 → 分攤寫他們的名字');
+      r++;
+    }
+    r++; // 每個分類下面留一列空白
+  });
+  sh.getRange(6, 1, Math.max(1, r - 6), 1).setNumberFormat('yyyy-mm-dd');
+  sh.getRange(6, p0, Math.max(1, r - 6), n).setNumberFormat('#,##0');
+  sh.setFrozenRows(5);
+  sh.setColumnWidth(2, 160);
+  sh.setColumnWidth(total, 220);
+}
+
+/** 吃 / 景點：第 1 列標題；A 欄有字、其他空白的列是分類；名稱放「Google map link」欄，可以加連結 */
+function tplPlaces_(eat, spot, T) {
+  eat.getRange(1, 1, 1, 4).setValues([['地點', 'Google map link', '名稱 in 當地語言', 'Address']]);
+  spot.getRange(1, 1, 1, 6).setValues([['地點', 'Google map link', '名稱 in 當地語言', '與飯店距離', '交通時間', 'Address']]);
+  [eat, spot].forEach(function (sh) {
+    sh.getRange(1, 1, 1, sh.getLastColumn()).setFontWeight('bold').setBackground('#eef4fa');
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(2, 220);
+  });
+  if (!T.sample) return;
+  var city = T.region || '';
+  eat.getRange(3, 1).setValue('拉麵').setFontWeight('bold');
+  eat.getRange(4, 1).setValue(city);
+  eat.getRange(4, 2).setRichTextValue(tplLink_('一蘭 新宿中央東口店', '一蘭 新宿中央東口店'));
+  eat.getRange(4, 3, 1, 2).setValues([['一蘭 新宿中央東口店', '東京都新宿区新宿3丁目34-11']]);
+  eat.getRange(5, 1).setValue('甜點').setFontWeight('bold');
+  eat.getRange(6, 1).setValue(city);
+  eat.getRange(6, 2).setRichTextValue(tplLink_('淺草 浪花家', '浪花家総本店'));
+  eat.getRange(6, 3).setValue('浪花家総本店');
+  spot.getRange(3, 1).setValue('必去').setFontWeight('bold');
+  spot.getRange(4, 1).setValue(city);
+  spot.getRange(4, 2).setRichTextValue(tplLink_('東京鐵塔', '東京タワー'));
+  spot.getRange(4, 3).setValue('東京タワー');
+  spot.getRange(4, 6).setValue('東京都港区芝公園4丁目2-8');
+}
+
+/** 物品：每一列 A 欄是分類，右邊一格一個物品；第 1 列某一欄寫「須採購」，那欄往下是要買的東西 */
+function tplPack_(sh, T) {
+  var rows = [['證件', '護照', '機票', '信用卡', '日幣'], ['電器', '手機充電線', '行動電源', '萬用插頭'],
+    ['衣服', '換洗衣物', '外套', '睡衣'], ['盥洗用品', '牙刷', '保養品'], ['藥品', '感冒藥', '腸胃藥']];
+  var buyCol = 7;
+  rows.forEach(function (row, i) { sh.getRange(i + 1, 1, 1, row.length).setValues([row]); });
+  sh.getRange(1, 1, rows.length, 1).setFontWeight('bold');
+  sh.getRange(1, buyCol).setValue('須採購').setFontWeight('bold');
+  if (T.sample) sh.getRange(2, buyCol).setValue('暖暖包');
+}
+
+function tplPhrases_(sh, T) {
+  sh.getRange(1, 1, 1, 3).setValues([['日文', '英文', '中文']]).setFontWeight('bold');
+  if (T.sample) sh.getRange(2, 1, 4, 3).setValues([
+    ['ありがとうございます', 'Thank you', '謝謝'], ['すみません', 'Excuse me', '不好意思'],
+    ['これをください', 'I\'ll take this', '我要這個'], ['いくらですか', 'How much is it?', '多少錢？']]);
+  sh.setColumnWidths(1, 3, 180);
+}
+
+function tplNotes_(sh, T) {
+  // 每一列是一則備註：A 欄標題，右邊是內容或連結
+  if (T.sample) sh.getRange(1, 1, 2, 2).setValues([['集合', '出發當天，起飛前 2 小時在機場集合'], ['緊急聯絡', '駐日代表處、保險公司電話可以寫在這']]);
+  else sh.getRange(1, 1).setValue('（備註寫在這裡）');
+  sh.setColumnWidth(1, 140);
+  sh.setColumnWidth(2, 320);
+}
