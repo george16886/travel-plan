@@ -1,10 +1,12 @@
 # ❄️ 2026 冬遊北海道 行程網頁
 
-把一份 Google 試算表變成手機好用的旅行網頁：行程、記帳分帳、美食景點、行李清單都在一起，網頁上改的東西會直接存回試算表。
+<p align="center">
+  <a href="https://george16886.github.io/travel-plan/"><img alt="打開網站" src="https://img.shields.io/badge/%F0%9F%8C%90%20%E6%89%93%E9%96%8B%E7%B6%B2%E7%AB%99-e2574c?style=for-the-badge"></a>
+  <a href="https://george16886.github.io/travel-plan/help.html"><img alt="使用說明" src="https://img.shields.io/badge/%F0%9F%93%96%20%E4%BD%BF%E7%94%A8%E8%AA%AA%E6%98%8E-2f80c9?style=for-the-badge"></a>
+  <a href="#從範本開始做自己的旅行網頁"><img alt="做自己的旅行網頁" src="https://img.shields.io/badge/%F0%9F%A7%B3%20%E5%81%9A%E8%87%AA%E5%B7%B1%E7%9A%84%E6%97%85%E8%A1%8C%E7%B6%B2%E9%A0%81-1f9d6b?style=for-the-badge"></a>
+</p>
 
-- 🌐 網站：<https://george16886.github.io/travel-plan/>
-- 📖 給旅伴看的使用說明：<https://george16886.github.io/travel-plan/help.html>
-- 🧳 想做自己的旅行網頁：看下面的[從範本開始](#從範本開始做自己的旅行網頁)
+把一份 Google 試算表變成手機好用的旅行網頁：行程、記帳分帳、美食景點、行李清單都在一起，網頁上改的東西會直接存回試算表。
 
 ## 功能
 
