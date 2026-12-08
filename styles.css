@@ -543,3 +543,11 @@ h2 > .ico { width: 1.5em; height: 1.5em; vertical-align: -0.38em; }
 .today-w .ico { width: 34px; height: 34px; margin: 0; vertical-align: middle; }
 .help-link { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 4px 0 10px; padding: 12px; border-radius: 14px;
   background: #fff; color: var(--navy); font-weight: 600; text-decoration: none; box-shadow: var(--shadow); }
+.help-btn {
+  display: inline-block; margin-top: 10px; padding: 5px 14px; border-radius: 999px;
+  background: #2f80c9; color: #fff; font-weight: 700; font-size: 0.85rem; text-decoration: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); position: relative; z-index: 1;
+}
+.help-btn:hover { text-decoration: none; background: #3a8fd8; }
+.help-btn:active { transform: scale(0.96); }
+@media print { .help-btn { display: none; } }
