@@ -275,7 +275,7 @@ function settle(names, balances) {
 
 /* ---------- 讀取資料 ---------- */
 
-async function load(force, quiet) {
+async function load(force, quiet, auto) {
   if (!force) {
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
@@ -295,7 +295,7 @@ async function load(force, quiet) {
   const snap = await snapP;
   data = data ? mergeLinks(data, snap) : snap;
   if (data) {
-    setData(data);
+    setData(data, { auto });
     if (force && !quiet) toast('已重新載入');
   } else if (!state.data) {
     document.getElementById('app').replaceChildren(h('p', { class: 'loading' }, '讀不到行程資料，請檢查網路連線。'));
@@ -321,10 +321,13 @@ function mergeLinks(live, snap) {
   return live;
 }
 
-function setData(data) {
+function setData(data, { auto = false } = {}) {
+  const changed = !state.data || JSON.stringify(state.data.sheets) !== JSON.stringify(data.sheets);
   state.data = data;
   try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch {}
+  if (!changed) { renderHeader(); return; } // 內容沒變只更新右上角時間，不重畫（避免畫面跳動）
   safeRender();
+  if (auto) toast('🔄 行程已更新');
   loadWeather();
 }
 
@@ -952,15 +955,21 @@ document.getElementById('editBtn').addEventListener('click', () => setEdit(!stat
 document.getElementById('editDone').addEventListener('click', () => setEdit(false));
 document.getElementById('refreshBtn').addEventListener('click', () => {
   if (queue.ops.length) return toast('還有修改在儲存中，請稍候');
+  load._last = Date.now();
   load(true);
 });
 window.addEventListener('beforeunload', (e) => { if (queue.ops.length || queue.busy) { e.preventDefault(); e.returnValue = ''; } });
-document.addEventListener('visibilitychange', () => {
-  // 切回這個分頁時重新抓最新資料（不在編輯中才抓）
-  if (document.visibilityState === 'visible' && !state.edit && state.data && Date.now() - (load._last || 0) > 60000) {
-    load._last = Date.now(); load(true, true).catch(() => {});
-  }
-});
+// 自動更新：畫面開著時每隔 REFRESH_MINUTES 分鐘抓一次；切回這個分頁時超過 1 分鐘也會抓。
+// 編輯中、還有修改沒存完、或網頁在背景時都不抓。
+function autoRefresh(minMs) {
+  if (document.visibilityState !== 'visible' || state.edit || queue.ops.length || queue.busy || !state.data) return;
+  if (Date.now() - (load._last || 0) < minMs) return;
+  load._last = Date.now();
+  load(true, true, true).catch(() => {});
+}
+const REFRESH_MS = Math.max(1, Number(CFG.REFRESH_MINUTES) || 3) * 60000;
+setInterval(() => autoRefresh(REFRESH_MS), 20000);
+document.addEventListener('visibilitychange', () => autoRefresh(60000));
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 load._last = Date.now();

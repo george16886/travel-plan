@@ -7,6 +7,9 @@ window.TRIP_CONFIG = {
   // 留空時網頁只讀 GitHub Actions 產生的快照，而且不能編輯。
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbzR_Vmap4LntX0Ve2hKkiKxRHS-5qLRR98UjOj5fG_Vq-QPw6_Tzg4DJ4CnrTuv4sNifw/exec',
 
+  // 網頁開著時每隔幾分鐘自動抓一次試算表（編輯中不會抓）
+  REFRESH_MINUTES: 3,
+
   // 試算表讀不到標題時用的標題
   TITLE: '❄️2026冬遊北海道🇯🇵⛄',
 
