@@ -16,6 +16,10 @@
     header .wrap { max-width: 720px; margin: 0 auto; position: relative; padding-right: 64px; }
     header h1 { margin: 0 0 6px; font-size: 1.5rem; line-height: 1.35; }
     header p { margin: 0; opacity: 0.9; }
+    header .count { margin-top: 10px; }
+    header .count[hidden] { display: none; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.18); border-radius: 999px; padding: 1px 12px; font-weight: 700; }
+    .badge .ico { width: 1.2em; height: 1.2em; }
     header .snowman { position: absolute; right: 0; bottom: -10px; width: 58px; height: 58px; }
     main { max-width: 720px; margin: 0 auto; padding: 16px 14px 60px; }
     .card { background: #fff; border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(22, 50, 79, 0.07); }
@@ -48,6 +52,7 @@
     <div class="wrap">
       <h1>❄️ 北海道行程網頁<br>使用說明</h1>
       <p>行程、記帳、美食、行李，全部在一個網頁裡</p>
+      <p class="count" id="count" hidden></p>
       <span class="snowman" data-ico="snowman"></span>
     </div>
   </header>
@@ -220,6 +225,29 @@
 
   <script src="icons.js"></script>
   <script>
+    // 頁首的倒數天數：先用手機裡存的行程資料，再抓網站的快照更新
+    (function () {
+      var el = document.getElementById('count');
+      function show(data) {
+        var row = (((data || {}).sheets || {})['行程表'] || {}).rows;
+        var days = ((row && row[0]) || []).slice(1).map(function (x) {
+          var m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec((x && x.v) || '');
+          return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+        }).filter(Boolean);
+        if (!days.length) return;
+        var today = new Date(); today.setHours(0, 0, 0, 0);
+        var left = Math.round((days[0] - today) / 864e5);
+        var n = Math.round((today - days[0]) / 864e5) + 1;
+        var text = left > 0 ? '倒數 ' + left + ' 天' : n <= days.length ? '旅途第 ' + n + ' 天' : '旅程結束，下次見 👋';
+        el.innerHTML = '<span class="badge">' + (left > 0 ? '<span class="ico" data-ico="plane"></span>' : '') + '</span>';
+        el.firstChild.appendChild(document.createTextNode(text));
+        var ic = el.querySelector('[data-ico]');
+        if (ic) ic.innerHTML = (window.ICONS || {}).plane || '';
+        el.hidden = false;
+      }
+      try { show(JSON.parse(localStorage.getItem('trip-data-v1') || 'null')); } catch (e) {}
+      fetch('data/snapshot.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(show).catch(function () {});
+    })();
     document.querySelectorAll('[data-ico]').forEach(function (el) { el.innerHTML = (window.ICONS || {})[el.dataset.ico] || ''; });
   </script>
 </body>
