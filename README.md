@@ -4,6 +4,7 @@
   <a href="https://george16886.github.io/travel-plan/"><img alt="打開網站" src="https://img.shields.io/badge/%F0%9F%8C%90%20%E6%89%93%E9%96%8B%E7%B6%B2%E7%AB%99-e2574c?style=for-the-badge"></a>
   <a href="https://george16886.github.io/travel-plan/help.html"><img alt="使用說明" src="https://img.shields.io/badge/%F0%9F%93%96%20%E4%BD%BF%E7%94%A8%E8%AA%AA%E6%98%8E-2f80c9?style=for-the-badge"></a>
   <a href="#從範本開始做自己的旅行網頁"><img alt="做自己的旅行網頁" src="https://img.shields.io/badge/%F0%9F%A7%B3%20%E5%81%9A%E8%87%AA%E5%B7%B1%E7%9A%84%E6%97%85%E8%A1%8C%E7%B6%B2%E9%A0%81-1f9d6b?style=for-the-badge"></a>
+  <a href="https://portaly.cc/george16886/support"><img alt="請作者喝杯咖啡" src="https://img.shields.io/badge/%E2%98%95%20%E8%AB%8B%E4%BD%9C%E8%80%85%E5%96%9D%E6%9D%AF%E5%92%96%E5%95%A1-f6c453?style=for-the-badge"></a>
 </p>
 <p align="center">
   <a href="https://george16886.github.io/travel-plan/#plan/all"><img alt="日期範圍" src="https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fgeorge16886.github.io%2Ftravel-plan%2Fdata%2Fbadge-range.json"></a>
