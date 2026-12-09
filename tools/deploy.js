@@ -1,4 +1,4 @@
-// 用 clasp 把 apps-script/ 的程式部署到試算表的 Apps Script 專案（做法參考 Telegram-Stock-Bot/tools/deploy.js）。
+// 用 clasp 把 apps-script/ 的程式部署到 Google Apps Script 專案（做法參考 Telegram-Stock-Bot/tools/deploy.js；TripKit 和 Travel-Plan 用同一份）。
 //
 // 只要做一次：
 //   1. 到 https://script.google.com/home/usersettings 開啟「Google Apps Script API」
@@ -55,6 +55,16 @@ function deploy(name, target, force) {
 
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'appsscript.json'), 'utf8'));
   if (manifest.timeZone !== 'Asia/Taipei') console.warn(`注意：${name} 專案時區是 ${manifest.timeZone}（觸發條件照這個時區跑）`);
+  // repo 也有 appsscript.json 的話（TripKit 範本），跟線上的不一樣就提醒：部署保留線上的，要改請到 Apps Script 網頁上改
+  const repoManifest = path.join(ROOT, 'apps-script', 'appsscript.json');
+  if (fs.existsSync(repoManifest)) {
+    const norm = (o) => JSON.stringify(o, Object.keys(o).sort());
+    const mine = JSON.parse(fs.readFileSync(repoManifest, 'utf8'));
+    if (norm(mine) !== norm(manifest) || JSON.stringify(mine.webapp) !== JSON.stringify(manifest.webapp)) {
+      console.warn(`注意：${name} 線上的 appsscript.json 跟 repo 的 apps-script/appsscript.json 不一樣，這次保留線上的：
+` + JSON.stringify(manifest, null, 2));
+    }
+  }
   if (manifest.runtimeVersion !== 'V8') throw new Error(`${name}：專案要用 V8 執行環境（專案設定 → 勾選「啟用 Chrome V8 執行階段支援」）`);
   const webapp = !isPlaceholder(target.webappDeploymentId);
   // clasp deploy 依 appsscript.json 的 webapp 設定更新部署；沒有這段的話網頁應用程式可能被改壞，先停下來
