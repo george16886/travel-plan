@@ -1548,7 +1548,9 @@ function renderPlan() {
 /** 「做成分享圖」按鈕（share.js 畫圖）；編輯模式不顯示 */
 function shareBtn(kind, d) {
   if (state.edit || !window.openShare) return null;
-  return h('div', { class: 'share-row' }, h('button', { class: 'btn share-btn', onclick: () => window.openShare(kind, d) }, kind === 'day' ? '📤 這天做成分享圖' : '📤 整趟做成分享圖'));
+  return h('div', { class: 'share-row' },
+    kind === 'trip' && window.openPrint ? h('button', { class: 'btn print-btn', onclick: () => window.openPrint() }, '🖨️ 列印 / 存 PDF') : null,
+    h('button', { class: 'btn share-btn', onclick: () => window.openShare(kind, d) }, kind === 'day' ? '📤 這天做成分享圖' : '📤 整趟做成分享圖'));
 }
 
 function renderOverview(P) {
@@ -2454,6 +2456,7 @@ function renderNotes() {
       ph.length ? h('table', { class: 'phrases' }, h('tbody', null, ph.map((row, i) => h('tr', null, [0, 1, 2].map((c) => h('td', null, field(ref('日常用語', i + 1, c), { noLink: true }))))))) : emptyHint('試算表的「日常用語」分頁還是空的。'),
       state.edit ? addPhraseForm() : null)), sortCard('notes', 'theme', themeCard())]),
     h('a', { class: 'help-link', href: 'help.html' }, ico('chat'), '使用說明：記帳、導航、給司機看怎麼用 →'),
+    window.openPrint ? h('div', { class: 'share-row print-row' }, h('button', { class: 'link', onclick: () => window.openPrint() }, '🖨️ 列印 / 存 PDF')) : null,
   ];
 }
 
