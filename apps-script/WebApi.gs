@@ -20,12 +20,16 @@
 
 // 網頁會讀取的分頁
 var SHEETS = ['行程表', '記帳', '吃', '景點', '物品', '日常用語', '備註'];
+// 有的話也一起讀：「設定」分頁（整趟旅行的設定，例如網頁主題）。沒有這個分頁時，網頁第一次存設定會自動建立
+var EXTRA_SHEETS = ['設定'];
+// 「設定」分頁能改的項目和可以填的值
+var SETTINGS = { '主題': ['', '經典', '繪本風'] };
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.geocode) return json_({ geo: geocode_(JSON.parse(p.geocode)) });
   var out = readAll_();
-  out.kit = 2; // 2：地理編碼看得懂 Google 地圖連結（網頁看到這個才會用連結查座標）
+  out.kit = 3; // 2：地理編碼看得懂 Google 地圖連結（網頁看到這個才會用連結查座標）；3：有「設定」分頁（整趟旅行的主題）
   return json_(out);
 }
 
@@ -82,6 +86,7 @@ function doPost(e) {
     var results = [];
     var conflicts = [];
     (body.ops || []).forEach(function (op, i) {
+      if (op.op === 'setting') { results.push(Object.assign({ i: i }, setting_(ss, op))); return; }
       var sh = ss.getSheetByName(op.sheet);
       if (!sh) { results.push({ i: i, ok: false, error: '找不到分頁 ' + op.sheet }); return; }
       if (SHEETS.indexOf(op.sheet) < 0) { results.push({ i: i, ok: false, error: '不允許修改這個分頁' }); return; }
@@ -212,11 +217,29 @@ function write_(range, v, l, clearLink) {
   }
 }
 
+/** {op:'setting', sheet:'設定', key, v}：「設定」分頁 A 欄找 key，寫在 B 欄 */
+function setting_(ss, op) {
+  var key = String(op.key || ''), v = String(op.v == null ? '' : op.v);
+  if (!SETTINGS[key]) return { ok: false, error: '不認得這個設定' };
+  if (SETTINGS[key].indexOf(v) < 0) return { ok: false, error: '這個設定不能填「' + v + '」' };
+  var sh = ss.getSheetByName('設定');
+  if (!sh) {
+    sh = ss.insertSheet('設定', ss.getSheets().length);
+    sh.getRange(1, 1, 1, 2).setValues([['項目', '設定']]);
+  }
+  var keys = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 1).getDisplayValues();
+  var r = -1;
+  for (var k = 1; k < keys.length; k++) if (String(keys[k][0]).trim() === key) { r = k + 1; break; }
+  if (r < 0) { r = Math.max(sh.getLastRow(), 1) + 1; sh.getRange(r, 1).setValue(key); }
+  sh.getRange(r, 2).setValue(v);
+  return { ok: true };
+}
+
 function readAll_() {
   var ss = SpreadsheetApp.getActive();
   var tz = ss.getSpreadsheetTimeZone();
   var out = { title: ss.getName(), updated: new Date().toISOString(), source: 'live', sheets: {} };
-  SHEETS.forEach(function (name) {
+  SHEETS.concat(EXTRA_SHEETS).forEach(function (name) {
     var sh = ss.getSheetByName(name);
     if (!sh) return;
     var nr = sh.getLastRow(), nc = sh.getLastColumn();
