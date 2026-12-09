@@ -58,7 +58,8 @@ Google 試算表 ──(Apps Script WebApi.gs)──▶ 網頁即時讀寫
 | `scene.js`、`scene.css` | 頁首的季節場景（網站和使用說明頁共用） |
 | `config.js` | 試算表 ID、Apps Script 網址、標題、季節場景、城市座標 |
 | `help.html` | 給旅伴看的使用說明 |
-| `sw.js`、`manifest.webmanifest`、`icon.svg` | 加到主畫面、離線使用 |
+| `sw.js`、`manifest.webmanifest` | 加到主畫面、離線使用 |
+| `icon.svg`、`apple-touch-icon.png`、`icon-512.png` | 網站圖示（和 TripKit 同一張）；PNG 是從 `icon.svg` 轉出來的（iPhone 主畫面不吃 SVG），改了 SVG 要重轉 |
 | `apps-script/WebApi.gs` | 貼到試算表的 Apps Script：讀寫 API、地址查座標、記帳公式、產生範本 |
 | `scripts/build_snapshot.py` | 把試算表的 xlsx 轉成 `data/snapshot.json` |
 | `scripts/build_badges.py` | 算出 README 的日期範圍、倒數天數按鈕內容 |
