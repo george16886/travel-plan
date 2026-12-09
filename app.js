@@ -947,9 +947,11 @@ function sortCard(page, key, el) {
   });
   return el;
 }
-/* ---------- 主題：經典 / 繪本風 ---------- */
+/* ---------- 主題：經典 / 繪本風 / 像素風 ---------- */
 // 整趟旅行的預設寫在「設定」分頁（揪團的人選）；每支手機也可以自己另外選（只記在這支手機）
-const THEMES = ['經典', '繪本風'];
+const THEMES = ['經典', '繪本風', '像素風'];
+// 各主題的 body class、網址列顏色（經典跟著頁首場景）
+const THEME_CLASS = { 繪本風: ['theme-ehon', '#FFFCF6'], 像素風: ['theme-pixel', '#000033'] };
 const THEME_KEY = 'trip-theme';
 const tripTheme = () => {
   const r = sheet('設定').rows.find((x, i) => i > 0 && String(x?.[0]?.v || '').trim() === '主題');
@@ -962,23 +964,25 @@ let lastPage = '';
 function applyTheme() {
   let t = myTheme();
   if (!t) { if (state.data) t = tripTheme(); else try { t = localStorage.getItem(THEME_KEY + '-last') || '經典'; } catch { t = '經典'; } }
-  const on = t === '繪本風';
-  document.body.classList.toggle('theme-ehon', on);
-  // Huninn 圓體：選了繪本風才下載
-  if (on && !document.getElementById('ehonFont')) document.head.append(h('link', { id: 'ehonFont', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Huninn&display=swap' }));
+  for (const [k, [cls]] of Object.entries(THEME_CLASS)) document.body.classList.toggle(cls, k === t);
+  // Huninn 圓體：選了繪本風才下載（像素風的俐方體寫在 pixel.css 的 @font-face，用到才會下載）
+  if (t === '繪本風' && !document.getElementById('ehonFont')) document.head.append(h('link', { id: 'ehonFont', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Huninn&display=swap' }));
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', on ? '#FFFCF6' : document.documentElement.dataset.sceneColor || '#16324f');
+  if (meta) meta.setAttribute('content', THEME_CLASS[t]?.[1] || document.documentElement.dataset.sceneColor || '#16324f');
   try { if (state.data) localStorage.setItem(THEME_KEY + '-last', t); } catch {}
 }
-/** 繪本風：換分頁、換日期時卡片彈一下（render 每次都會重畫，只有真的換頁才彈） */
+/** 繪本風、像素風：換分頁、換日期時卡片彈一下（render 每次都會重畫，只有真的換頁才彈）；像素風的咪幾也開心一下 */
 function themePop(app) {
   const page = state.view + '|' + state.day;
   if (page === lastPage) return;
   const first = !lastPage;
   lastPage = page;
-  if (first || !document.body.classList.contains('theme-ehon')) return;
+  const b = document.body;
+  if (first || !(b.classList.contains('theme-ehon') || b.classList.contains('theme-pixel'))) return;
   app.classList.remove('pop'); void app.offsetWidth; app.classList.add('pop');
   clearTimeout(app._popT); app._popT = setTimeout(() => app.classList.remove('pop'), 900);
+  b.classList.add('px-happy');
+  clearTimeout(b._happyT); b._happyT = setTimeout(() => b.classList.remove('px-happy'), 1300);
 }
 function setTripTheme(v) {
   if (v === tripTheme()) return;
@@ -1001,7 +1005,7 @@ function themeCard() {
   const seg = (items) => h('div', { class: 'seg theme-seg' }, items.map(([v, label, active, fn]) => h('button', { class: active ? 'active' : '', onclick: () => fn(v) }, label)));
   return h('section', { class: 'card theme-card' }, h('h2', null, '🎨 外觀'),
     h('div', { class: 'theme-row' }, h('b', null, '這支手機'),
-      seg([['', `跟著旅行（${trip}）`, !mine, setMyTheme], ['經典', '經典', mine === '經典', setMyTheme], ['繪本風', '繪本風', mine === '繪本風', setMyTheme]])),
+      seg([['', `跟著旅行（${trip}）`, !mine, setMyTheme], ...THEMES.map((v) => [v, v, mine === v, setMyTheme])])),
     h('div', { class: 'theme-row' }, h('b', null, '整趟旅行的預設'),
       canTripTheme()
         ? seg(THEMES.map((v) => [v, v, trip === v, setTripTheme]))
