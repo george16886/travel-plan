@@ -28,5 +28,12 @@ for (const file of gsFiles) {
   check(!/AIza[\w-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY/.test(code), `${file} 沒有寫死金鑰`);
 }
 
+// 日常用語（phrases.js 是 ES 模組，用 import 載入）
+const { pathToFileURL } = require('url');
+import(pathToFileURL(path.join(ROOT, 'phrases.js')).href).then((m) => {
+  const P = m.phraseList('JP');
+  check(P && P[0][0] === '日文' && P[1].length === 11 && P[1].every((r) => r[0] && r[1] && r[2]), 'phrases.js 的日文常用語完整');
+}).catch((e) => check(false, 'phrases.js 載入失敗：' + e.message)).then(() => {
 if (failed) { console.error(`\n${failed} 項沒通過`); process.exit(1); }
 console.log('\n全部通過');
+});
