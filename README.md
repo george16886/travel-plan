@@ -127,7 +127,31 @@ Google 試算表 ──(Apps Script WebApi.gs)──▶ 網頁即時讀寫
 
 ## 更新 Apps Script
 
-repo 裡的 `apps-script/WebApi.gs` 有更新時：
+repo 裡的 `apps-script/WebApi.gs` 有更新時，可以用指令自動部署，或在網頁上手動貼。
+
+### 用指令部署（clasp）
+
+第一次要先做：
+
+1. 到 <https://script.google.com/home/usersettings> 開啟「Google Apps Script API」。
+2. 執行 `npx @google/clasp@2.4.2 login`，用試算表擁有者的 Google 帳號登入。憑證存在家目錄的 `.clasprc.json`，不要 commit。
+3. 把 `deploy.example.json` 複製成 `deploy.json`（已在 `.gitignore`），填入：
+   - `scriptId`：Apps Script →「⚙️ 專案設定」→ ID
+   - `webappDeploymentId`：`config.js` 的 `APPS_SCRIPT_URL` 裡 `/s/` 和 `/exec` 中間那段
+
+之後每次：
+
+```bash
+node tools/deploy.js          # 先跑 tools/test.js，再推 WebApi.gs、把網頁應用程式換到新版本（網址不變）
+```
+
+- 線上的 `appsscript.json`（時區、權限、網頁應用程式設定）會保留，不會被 repo 蓋掉。
+- `keep` 列的線上檔案（`Code.gs`，行程表的 `=GOOGLEMAPS_DURATION()` 公式要靠它）會原封不動保留。
+- 線上有其他 repo 沒有的程式檔時會先停下來列出來，因為 push 會刪掉它們；確認可以刪再加 `--force`。
+- 不會動到觸發條件、指令碼屬性（`EDIT_TOKEN`、金鑰）和試算表內容。用到新的權限時，要在 Apps Script 網頁上執行一次函式手動同意。
+- 部署和 `git push` 是兩件事，各自做。
+
+### 手動更新
 
 1. 打開 Apps Script 的 `WebApi.gs`，全選後換成 repo 裡最新的內容，然後儲存。
 2. 選 **部署 → 管理部署作業 → ✏️ 編輯 → 版本選「新版本」→ 部署**。網址不會改變，`config.js` 不用動。

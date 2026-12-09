@@ -1,0 +1,8 @@
+{
+  "HOKKAIDO": {
+    "scriptId": "PASTE_SCRIPT_ID",
+    "files": ["apps-script/WebApi.gs"],
+    "keep": ["Code"],
+    "webappDeploymentId": "PASTE_WEBAPP_DEPLOYMENT_ID (config.js 的 APPS_SCRIPT_URL 裡 /s/ 和 /exec 中間那段)"
+  }
+}

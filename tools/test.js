@@ -1,0 +1,32 @@
+// 部署前的檢查（tools/deploy.js 會先跑這支）：node tools/test.js
+//  - apps-script/ 的 .gs 和網站的 .js 都能被解析（語法正確）
+//  - WebApi.gs 有 doGet / doPost，網站才讀寫得到
+//  - Apps Script 程式裡沒有寫死金鑰（金鑰、密碼放「指令碼屬性」）
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.join(__dirname, '..');
+let failed = 0;
+const check = (ok, msg) => { console.log((ok ? '  ✓ ' : '  ✗ ') + msg); if (!ok) failed++; };
+
+const gsFiles = fs.readdirSync(path.join(ROOT, 'apps-script')).filter((f) => f.endsWith('.gs')).map((f) => 'apps-script/' + f);
+const jsFiles = ['config.js', 'app.js', 'icons.js', 'scene.js', 'share.js', 'print.js', 'sw.js'].filter((f) => fs.existsSync(path.join(ROOT, f)));
+
+for (const file of [...gsFiles, ...jsFiles]) {
+  const code = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  let err = '';
+  try { new vm.Script(code, { filename: file }); } catch (e) { err = e.message; }
+  check(!err, `${file} 語法${err ? '錯誤：' + err : '正確'}`);
+}
+
+const api = fs.readFileSync(path.join(ROOT, 'apps-script/WebApi.gs'), 'utf8');
+check(/function doGet\s*\(/.test(api) && /function doPost\s*\(/.test(api), 'WebApi.gs 有 doGet 和 doPost');
+
+for (const file of gsFiles) {
+  const code = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  check(!/AIza[\w-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY/.test(code), `${file} 沒有寫死金鑰`);
+}
+
+if (failed) { console.error(`\n${failed} 項沒通過`); process.exit(1); }
+console.log('\n全部通過');
