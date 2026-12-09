@@ -519,6 +519,9 @@ const stripDone = (v) => (v || '').replace(DONE_RE, '');
 /* ---------- 網頁自己的對話框（取代 prompt / confirm：手機瀏覽器連續跳幾次系統對話框，
    會出現「Suppress dialogs」，按了之後網頁就再也跳不出對話框） ---------- */
 
+/** 表單裡的小提示：貼 Google 地圖連結，地圖位置最準 */
+const linkTip = () => h('span', { class: 'link-tip' }, '📍 地圖要準：在 Google 地圖找到地點 →「分享」→ 複製連結貼上（短網址也可以），會精準到門牌；只打店名，小店常常只查到鄉鎮。');
+
 /** 回傳 Promise：有輸入框 → 輸入的文字（取消是 null）；沒有 → true / null */
 function uiDialog({ title, text, input = false, value = '', placeholder = '', type = 'text', multiline = false, readonly = false,
   ok = '確定', cancel = '取消', danger = false } = {}) {
@@ -1495,7 +1498,7 @@ function addPlaceForm(groups) {
     if (state.addOpen) openAdd(null);
   };
   return h('section', { class: 'card add-form' }, h('h2', null, '＋ 新增美食 / 景點'),
-    h('div', { class: 'form-grid' }, kind, cat, name, link, local, region, addr), h('button', { class: 'primary', onclick: submit }, '新增到試算表'));
+    h('div', { class: 'form-grid' }, kind, cat, name, link, local, region, addr), linkTip(), h('button', { class: 'primary', onclick: submit }, '新增到試算表'));
 }
 
 /* ---------- 頁面：記帳 ---------- */
@@ -1800,7 +1803,7 @@ function addPlanItemForm(close) {
   return h('div', { class: 'add-form plan-add' },
     h('label', { class: 'cf-field' }, h('span', null, '哪一天'), day),
     h('label', { class: 'cf-field' }, h('span', null, '要做什麼'), text),
-    h('label', { class: 'cf-field' }, h('span', null, '地點連結', h('small', null, '選填')), link),
+    h('label', { class: 'cf-field' }, h('span', null, '地點連結', h('small', null, '選填')), link, linkTip()),
     h('button', { class: 'primary wide', onclick: submit }, '＋ 新增'));
 }
 
