@@ -999,7 +999,7 @@ function setMyTheme(v) {
   try { if (v) localStorage.setItem(THEME_KEY, v); else localStorage.removeItem(THEME_KEY); } catch {}
   render();
 }
-/** 備註頁的「外觀」卡片 */
+/** 「更多」頁（分頁代號 notes）的「外觀」卡片 */
 function themeCard() {
   const mine = myTheme(), trip = tripTheme();
   const seg = (items) => h('div', { class: 'seg theme-seg' }, items.map(([v, label, active, fn]) => h('button', { class: active ? 'active' : '', onclick: () => fn(v) }, label)));
