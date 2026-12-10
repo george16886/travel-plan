@@ -657,7 +657,7 @@ h2 > .ico { width: 1.5em; height: 1.5em; vertical-align: -0.38em; }
 .share-row { display: flex; justify-content: flex-end; margin-top: 12px; }
 .overview > .share-row { justify-content: flex-start; margin: 0 0 14px; }
 /* 經典外觀：按鈕在頁面底色上，加白底和外框（繪本風、像素風本來就有框） */
-body:not(.theme-ehon):not(.theme-pixel) .overview > .share-row .btn { background: var(--card); border: 1px solid var(--ice-2); box-shadow: 0 1px 3px rgba(20, 50, 90, 0.08); }
+body:not(.theme-ehon):not(.theme-pixel):not(.theme-hand):not(.theme-gogh) .overview > .share-row .btn { background: var(--card); border: 1px solid var(--ice-2); box-shadow: 0 1px 3px rgba(20, 50, 90, 0.08); }
 .share-sheet { display: flex; flex-direction: column; gap: 10px; }
 .share-sheet .seg { align-self: center; }
 .share-box { position: relative; display: grid; place-items: center; background: var(--ice); border-radius: 12px; padding: 10px; min-height: 200px; }
@@ -713,3 +713,10 @@ body:not(.theme-ehon):not(.theme-pixel) .overview > .share-row .btn { background
 .pv-notes dd, .pv-table td { overflow-wrap: anywhere; }
 .pv-table td:nth-child(-n+2), .pv-table th:nth-child(-n+2) { white-space: nowrap; }
 body .pv h1, body .pv h2, body .pv h3, body .pv h4, body .pv b, body .pv dt { font-weight: 700; } /* 像素風、繪本風把粗體關掉了，列印版要粗體 */
+
+/* ---------- 「更多」頁的外觀卡片：五種外觀排成三欄，「跟著旅行」獨佔一排 ---------- */
+.theme-card .theme-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 12px; }
+.theme-card .theme-row > b { min-width: 7em; }
+.theme-card .theme-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; width: 100%; max-width: 420px; border-radius: 16px; }
+.theme-card .theme-seg button { border-radius: 12px; padding: 7px 4px; }
+.theme-card .theme-seg button:first-child:nth-last-child(6) { grid-column: 1 / -1; }

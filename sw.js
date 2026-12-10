@@ -1,6 +1,6 @@
 // 離線用：先走網路，失敗才拿快取（所以每次部署後都會拿到最新版）
 const CACHE = 'trip-shell-v3';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'share.js', 'print.js', 'phrases.js', 'icons.js', 'scene.js', 'scene.css', 'ehon.css', 'pixel.css', 'config.js', 'icon.svg', 'apple-touch-icon.png', 'icon-512.png', 'manifest.webmanifest', 'data/snapshot.json'];
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'share.js', 'print.js', 'phrases.js', 'icons.js', 'scene.js', 'scene.css', 'ehon.css', 'pixel.css', 'hand.css', 'gogh.css', 'config.js', 'icon.svg', 'apple-touch-icon.png', 'icon-512.png', 'manifest.webmanifest', 'data/snapshot.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

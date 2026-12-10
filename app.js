@@ -947,11 +947,13 @@ function sortCard(page, key, el) {
   });
   return el;
 }
-/* ---------- 主題：經典 / 繪本風 / 像素風 ---------- */
+/* ---------- 主題：經典 / 繪本風 / 像素風 / 手繪風 / 梵谷風 ---------- */
 // 整趟旅行的預設寫在「設定」分頁（揪團的人選）；每支手機也可以自己另外選（只記在這支手機）
-const THEMES = ['經典', '繪本風', '像素風'];
+const THEMES = ['經典', '繪本風', '像素風', '手繪風', '梵谷風'];
 // 各主題的 body class、網址列顏色（經典跟著頁首場景）
-const THEME_CLASS = { 繪本風: ['theme-ehon', '#FFFCF6'], 像素風: ['theme-pixel', '#000033'] };
+const THEME_CLASS = { 繪本風: ['theme-ehon', '#FFFCF6'], 像素風: ['theme-pixel', '#000033'], 手繪風: ['theme-hand', '#5fb0e0'], 梵谷風: ['theme-gogh', '#1b2f6b'] };
+// 各主題的字型（選到才下載）：繪本風 Huninn 圓體、手繪風霞鶩文楷、梵谷風標題用思源宋體；像素風的俐方體寫在 pixel.css 的 @font-face
+const THEME_FONT = { 繪本風: 'Huninn', 手繪風: 'LXGW+WenKai+TC:wght@400;700', 梵谷風: 'Noto+Serif+TC:wght@700;900' };
 const THEME_KEY = 'trip-theme';
 const tripTheme = () => {
   const r = sheet('設定').rows.find((x, i) => i > 0 && String(x?.[0]?.v || '').trim() === '主題');
@@ -965,8 +967,8 @@ function applyTheme() {
   let t = myTheme();
   if (!t) { if (state.data) t = tripTheme(); else try { t = localStorage.getItem(THEME_KEY + '-last') || '經典'; } catch { t = '經典'; } }
   for (const [k, [cls]] of Object.entries(THEME_CLASS)) document.body.classList.toggle(cls, k === t);
-  // Huninn 圓體：選了繪本風才下載（像素風的俐方體寫在 pixel.css 的 @font-face，用到才會下載）
-  if (t === '繪本風' && !document.getElementById('ehonFont')) document.head.append(h('link', { id: 'ehonFont', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Huninn&display=swap' }));
+  const font = THEME_FONT[t], fid = 'font-' + THEME_CLASS[t]?.[0];
+  if (font && !document.getElementById(fid)) document.head.append(h('link', { id: fid, rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?family=${font}&display=swap` }));
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', THEME_CLASS[t]?.[1] || document.documentElement.dataset.sceneColor || '#16324f');
   try { if (state.data) localStorage.setItem(THEME_KEY + '-last', t); } catch {}
@@ -978,7 +980,7 @@ function themePop(app) {
   const first = !lastPage;
   lastPage = page;
   const b = document.body;
-  if (first || !(b.classList.contains('theme-ehon') || b.classList.contains('theme-pixel'))) return;
+  if (first || !Object.values(THEME_CLASS).some(([cls]) => b.classList.contains(cls))) return;
   app.classList.remove('pop'); void app.offsetWidth; app.classList.add('pop');
   clearTimeout(app._popT); app._popT = setTimeout(() => app.classList.remove('pop'), 900);
   b.classList.add('px-happy');
