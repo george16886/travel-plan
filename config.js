@@ -1,4 +1,10 @@
 // 網站設定：改完 commit + push，GitHub Actions 會自動重新部署
+// iOS 15.0～15.3 沒有 Array.prototype.at（網頁用到 .at(-1)）
+if (!Array.prototype.at) {
+  Object.defineProperty(Array.prototype, 'at', { configurable: true, writable: true, value: function (i) {
+    i = Math.trunc(i) || 0; if (i < 0) i += this.length; return this[i];
+  } });
+}
 window.TRIP_CONFIG = {
   // 試算表的 ID（網址 /d/ 和 /edit 中間那段）
   SHEET_ID: '1NC5vkGhVcimTNqPaN_m3jVeIbp5TdrRCTcoCtTzp8lQ',
