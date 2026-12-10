@@ -56,7 +56,7 @@ Google 試算表 ──(Apps Script WebApi.gs)──▶ 網頁即時讀寫
 | `index.html`、`app.js`、`styles.css` | 網頁本體（純 JavaScript，沒有建置步驟） |
 | `icons.js` | 自己畫的可愛插圖（分頁列、標題、天氣、季節吉祥物） |
 | `scene.js`、`scene.css` | 頁首的季節場景（網站和使用說明頁共用） |
-| `ehon.css`、`pixel.css`、`hand.css`、`gogh.css` | 繪本風、像素風、手繪風、梵谷風主題（經典是 `styles.css`）；`node tools/theme_art.js` 產生手繪風、梵谷風頁首的圖 |
+| `ehon.css`、`pixel.css`、`sketch.css`、`hand.css`、`gogh.css` | 繪本風、像素風、素描風、手繪風、梵谷風主題（經典是 `styles.css`）；`node tools/theme_art.js` 產生繪本風、素描風、手繪風、梵谷風頁首的圖 |
 | `config.js` | 試算表 ID、Apps Script 網址、標題、季節場景、城市座標 |
 | `help.html` | 給旅伴看的使用說明 |
 | `sw.js`、`manifest.webmanifest` | 加到主畫面、離線使用 |

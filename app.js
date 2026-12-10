@@ -947,13 +947,13 @@ function sortCard(page, key, el) {
   });
   return el;
 }
-/* ---------- 主題：經典 / 繪本風 / 像素風 / 手繪風 / 梵谷風 ---------- */
+/* ---------- 主題：經典 / 繪本風 / 像素風 / 素描風 / 手繪風 / 梵谷風 ---------- */
 // 整趟旅行的預設寫在「設定」分頁（揪團的人選）；每支手機也可以自己另外選（只記在這支手機）
-const THEMES = ['經典', '繪本風', '像素風', '手繪風', '梵谷風'];
+const THEMES = ['經典', '繪本風', '像素風', '素描風', '手繪風', '梵谷風'];
 // 各主題的 body class、網址列顏色（經典跟著頁首場景）
-const THEME_CLASS = { 繪本風: ['theme-ehon', '#FFFCF6'], 像素風: ['theme-pixel', '#000033'], 手繪風: ['theme-hand', '#5fb0e0'], 梵谷風: ['theme-gogh', '#1b2f6b'] };
-// 各主題的字型（選到才下載）：繪本風 Huninn 圓體、手繪風霞鶩文楷、梵谷風標題用思源宋體；像素風的俐方體寫在 pixel.css 的 @font-face
-const THEME_FONT = { 繪本風: 'Huninn', 手繪風: 'LXGW+WenKai+TC:wght@400;700', 梵谷風: 'Noto+Serif+TC:wght@700;900' };
+const THEME_CLASS = { 繪本風: ['theme-ehon', '#FFFCF6'], 像素風: ['theme-pixel', '#000033'], 素描風: ['theme-sketch', '#f1efe8'], 手繪風: ['theme-hand', '#5fb0e0'], 梵谷風: ['theme-gogh', '#1b2f6b'] };
+// 各主題的字型（選到才下載）：繪本風 Huninn 圓體、素描風芫荽、手繪風霞鶩文楷、梵谷風標題用思源宋體；像素風的俐方體寫在 pixel.css 的 @font-face
+const THEME_FONT = { 繪本風: 'Huninn', 素描風: 'Iansui', 手繪風: 'LXGW+WenKai+TC:wght@400;700', 梵谷風: 'Noto+Serif+TC:wght@700;900' };
 const THEME_KEY = 'trip-theme';
 const tripTheme = () => {
   const r = sheet('設定').rows.find((x, i) => i > 0 && String(x?.[0]?.v || '').trim() === '主題');
