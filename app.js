@@ -515,6 +515,8 @@ async function flush() {
     else if (errs.length) toast(errs[0].error, 4000);
     setSaveState('✓ 已儲存');
     delete j.ok; delete j.results; delete j.conflicts; delete j.dup;
+    // 存檔的回應沒有 kit（WebApi.gs 版本）：沿用讀取時拿到的，不然存完一次就以為 WebApi.gs 是舊版（外觀卡片會叫人重新部署）
+    if (j.kit == null && state.data?.kit != null) j.kit = state.data.kit;
     state.syncedAt = Date.now();
     if (queuePending()) {
       // 送出後又改了東西（畫面上已經有）：先留著畫面上的版本，下一次存檔會拿到全部
