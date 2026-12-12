@@ -1005,8 +1005,8 @@ function sortCard(page, key, el) {
 const THEMES = ['經典', '繪本風', '像素風', '素描風', '手繪風', '梵谷風'];
 // 各主題的 body class、網址列顏色（經典跟著頁首場景）
 const THEME_CLASS = { 繪本風: ['theme-ehon', '#FFFCF6'], 像素風: ['theme-pixel', '#000033'], 素描風: ['theme-sketch', '#f1efe8'], 手繪風: ['theme-hand', '#5fb0e0'], 梵谷風: ['theme-gogh', '#1b2f6b'] };
-// 各主題的字型（選到才下載）：繪本風 Huninn 圓體、素描風芫荽、手繪風霞鶩文楷、梵谷風標題用思源宋體；像素風的俐方體寫在 pixel.css 的 @font-face
-const THEME_FONT = { 繪本風: 'Huninn', 素描風: 'Iansui', 手繪風: 'LXGW+WenKai+TC:wght@400;700', 梵谷風: 'Noto+Serif+TC:wght@700;900' };
+// 各主題的字型（選到才下載）：繪本風 Huninn 圓體、素描風霞鶩漫黑（麥克筆字）、手繪風 Chiron GoRound TC 圓體、梵谷風標題用 WDXL Lubrifont TC；像素風的俐方體寫在 pixel.css 的 @font-face
+const THEME_FONT = { 繪本風: 'Huninn', 素描風: 'LXGW+Marker+Gothic', 手繪風: 'Chiron+GoRound+TC:wght@400;700', 梵谷風: 'WDXL+Lubrifont+TC' };
 const THEME_KEY = 'trip-theme';
 const tripTheme = () => {
   const r = sheet('設定').rows.find((x, i) => i > 0 && String(x?.[0]?.v || '').trim() === '主題');
