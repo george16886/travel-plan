@@ -1651,7 +1651,7 @@ function renderOverview(P) {
       const nights = s.e - s.s + 1;
       return h('div', { class: 'stay-row' },
         h('div', { class: 'stay-dates' }, from && to ? h('span', null, md(from.date) + '–', h('wbr'), md(addDay(to.date, 1))) : '', h('small', null, `${nights} 晚`)),
-        h('div', { class: 'stay-main' }, field(s.name, { cls: 'strong' }), h('div', { class: 'muted', translate: 'no' }, field(s.addr)), s.price?.v ? h('div', { class: 'muted' }, `NT$ ${fmtMoney(num(s.price.v))}`) : null),
+        h('div', { class: 'stay-main' }, field(s.name, { cls: 'strong' }), h('div', { class: 'muted', translate: 'no' }, field(s.addr)), s.price?.v ? h('div', { class: 'muted' }, `NT$ ${fmtMoney(num(s.price.v))}`, stayExpenseBtn(s)) : null),
         mapBtn(s.addr?.v || s.name.v, s.hotel?.l));
     }))));
   const tr = transportCard(P);
@@ -1740,11 +1740,37 @@ function carSpan(d) {
   return g ? (g.span || [g.c, g.c]) : null;
 }
 /** 交通費一鍵記帳：打開記一筆，帶入日期、項目、台幣金額和「交通」分類 */
+const isoDate = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+/** 記帳裡是不是已經記過：同一個分類有一樣的金額（台幣），或項目／備註寫了這個名字 */
+function alreadyLogged(sec, amount, words) {
+  const amt = Math.round(num(amount));
+  const ws = words.map((w) => String(w || '').trim()).filter((w) => w.length >= 2);
+  return parseMoney().items.some((it) => (it.sec === sec && amt && Math.round(it.total) === amt) ||
+    ws.some((w) => `${it.item.v || ''} ${it.note.v || ''}`.includes(w)));
+}
+const groundItem = (d) => d.ground.find((g) => g.v && transportIcon(g.v))?.v || d.ground.find((g) => g.v)?.v || '交通';
+const groundLogged = (d) => alreadyLogged('交通', d.groundPrice.v, [groundItem(d)]);
 function groundExpense(d, price) {
-  const item = d.ground.find((g) => g.v)?.v || '交通';
   const day = price.span ? parsePlan().days.find((x) => x.c === price.span[0]) || d : d;
-  const iso = `${day.date.getFullYear()}-${String(day.date.getMonth() + 1).padStart(2, '0')}-${String(day.date.getDate()).padStart(2, '0')}`;
-  state.expenseDraft = { date: iso, item, amt: String(num(price.v)), cur: 'TWD', sec: '交通' };
+  openExpenseDraft({ date: isoDate(day.date), item: groundItem(d), amt: String(num(price.v)), cur: 'TWD', sec: '交通' });
+}
+/* 住宿：項目寫「住宿小樽」（入住那天的區域，去掉北海道、市町村），備註放住宿全名和幾晚，之後靠名字或金額認出已經記過 */
+function stayPlace(s) {
+  const d = parsePlan().days.find((x) => x.c === s.s);
+  const r = String(d?.region?.v || '').split(/\s*(?:→|->|➡️?|⇒|➝)\s*/).at(-1).trim();
+  return r.replace(/^(北海道|日本)/, '').replace(/[市町村区]$/, '') || '';
+}
+const stayLogged = (s) => alreadyLogged('住宿', s.price?.v, [s.name.v, s.hotel?.v]);
+function stayExpense(s) {
+  const d = parsePlan().days.find((x) => x.c === s.s);
+  const place = stayPlace(s);
+  openExpenseDraft({ date: d ? isoDate(d.date) : undefined, item: '住宿' + (place || ''), amt: String(num(s.price.v)), cur: 'TWD', sec: '住宿',
+    note: [s.name.v, `${s.e - s.s + 1} 晚`].filter(Boolean).join('・') });
+}
+const stayExpenseBtn = (s) => (s.price?.v && num(s.price.v) && !state.edit && !stayLogged(s)
+  ? h('button', { class: 'link ground-expense', onclick: () => stayExpense(s) }, '💰 記到帳上') : null);
+function openExpenseDraft(draft) {
+  state.expenseDraft = draft;
   state.view = 'money'; history.replaceState(null, '', '#money');
   openExpense(true);
   window.scrollTo({ top: 0 });
@@ -1832,7 +1858,7 @@ function renderDay(d, idx, P) {
         s.hotel ? [h('dt', null, '簡稱'), h('dd', null, field(s.hotel, { placeholder: '例如：2 Chome-9-9 Ironai', empty: '—' }))] : null,
         s.addr ? [h('dt', null, '地址'), h('dd', null, field(s.addr, { placeholder: '地址', empty: '—' }), h('span', { class: 'kv-btns' }, state.edit ? null : driverBtn(stayTarget(s)), mapBtn(s.addr.v, s.hotel?.l)))] : null,
         s.people ? [h('dt', null, '人數'), h('dd', null, field(s.people, { numeric: true, noLink: true, empty: '—' }))] : null,
-        s.price ? [h('dt', null, '價格'), h('dd', null, field(s.price, { numeric: true, noLink: true, display: (v) => 'NT$ ' + fmtMoney(num(v)), empty: '—' }))] : null,
+        s.price ? [h('dt', null, '價格'), h('dd', null, field(s.price, { numeric: true, noLink: true, display: (v) => 'NT$ ' + fmtMoney(num(v)), empty: '—' }), stayExpenseBtn(s))] : null,
         s.travel?.v && !isError(s.travel.v) && s.s === d.c ? [h('dt', null, '交通'), h('dd', null, `🚆 從上一站約 ${s.travel.v.replace('hour', '小時').replace('hours', '小時').replace(/mins?/, '分')}`)] : null),
     ) : h('p', { class: 'muted' }, state.edit ? '這天還沒有住宿資料（請在試算表合併儲存格設定住宿天數）' : '這天沒有住宿資料'));
 
@@ -1857,7 +1883,7 @@ function renderDay(d, idx, P) {
     regionEnds ? routeBtn(regionEnds, !!car) : null,
     car ? carCard(d, car) : null,
     (d.groundPrice?.v || state.edit) ? h('p', { class: 'muted' }, '交通費 NT$ ', field(d.groundPrice, { numeric: true, noLink: true }), d.groundPrice?.span && d.groundPrice.v ? '（整段）' : null,
-      d.groundPrice?.v && num(d.groundPrice.v) && !state.edit ? h('button', { class: 'link ground-expense', onclick: () => groundExpense(d, d.groundPrice) }, '💰 記到帳上') : null) : null) : null;
+      d.groundPrice?.v && num(d.groundPrice.v) && !state.edit && !groundLogged(d) ? h('button', { class: 'link ground-expense', onclick: () => groundExpense(d, d.groundPrice) }, '💰 記到帳上') : null) : null) : null;
 
   const placesByName = new Map(parsePlaces().list.map((p) => [p.name.v, p]));
   const doneCount = d.items.filter((x) => isDone(x.v)).length;
