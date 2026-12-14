@@ -1760,7 +1760,8 @@ function stayPlace(s) {
   const r = String(d?.region?.v || '').split(/\s*(?:→|->|➡️?|⇒|➝)\s*/).at(-1).trim();
   return r.replace(/^(北海道|日本)/, '').replace(/[市町村区]$/, '') || '';
 }
-const stayLogged = (s) => alreadyLogged('住宿', s.price?.v, [s.name.v, s.hotel?.v]);
+// 比對住宿全名和一鍵記帳會寫的「住宿＋地名」；不用簡稱，簡稱寫成地名（例如「小樽」）會被別的帳撞到（照 JoTrip db03aca）
+const stayLogged = (s) => { const pl = stayPlace(s); return alreadyLogged('住宿', s.price?.v, [s.name.v, pl ? '住宿' + pl : '']); };
 function stayExpense(s) {
   const d = parsePlan().days.find((x) => x.c === s.s);
   const place = stayPlace(s);
