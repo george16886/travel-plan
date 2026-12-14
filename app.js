@@ -1739,6 +1739,8 @@ function carSpan(d) {
   const g = cars.find((x) => x.span) || cars.find((x) => /租車|レンタカー|rent/i.test(x.v)) || cars[0];
   return g ? (g.span || [g.c, g.c]) : null;
 }
+/* 住宿那一列的公式（GOOGLEMAPS_DURATION）算出的「2 hours 5 mins」換成「2 小時 5 分」；租車期間顯示 🚗 */
+const travelText = (v) => String(v).replace(/\s*days?\b/g, ' 天').replace(/\s*hours?\b/g, ' 小時').replace(/\s*mins?\b/g, ' 分').replace(/\s+/g, ' ').trim();
 /** 交通費一鍵記帳：打開記一筆，帶入日期、項目、台幣金額和「交通」分類 */
 const isoDate = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 /** 記帳裡是不是已經記過：同一個分類有一樣的金額（台幣），或項目／備註寫了這個名字 */
@@ -1866,7 +1868,7 @@ function renderDay(d, idx, P) {
         s.addr ? [h('dt', null, '地址'), h('dd', null, field(s.addr, { placeholder: '地址', empty: '—' }), h('span', { class: 'kv-btns' }, state.edit ? null : driverBtn(stayTarget(s)), mapBtn(s.addr.v, s.hotel?.l)))] : null,
         s.people ? [h('dt', null, '人數'), h('dd', null, field(s.people, { numeric: true, noLink: true, empty: '—' }))] : null,
         s.price ? [h('dt', null, '價格'), h('dd', null, field(s.price, { numeric: true, noLink: true, display: (v) => 'NT$ ' + fmtMoney(num(v)), empty: '—' }), stayExpenseBtn(s))] : null,
-        s.travel?.v && !isError(s.travel.v) && s.s === d.c ? [h('dt', null, '交通'), h('dd', null, `🚆 從上一站約 ${s.travel.v.replace('hour', '小時').replace('hours', '小時').replace(/mins?/, '分')}`)] : null),
+        s.travel?.v && !isError(s.travel.v) && s.s === d.c ? [h('dt', null, '交通'), h('dd', null, `${carSpan(d) ? '🚗' : '🚆'} 從上一站約 ${travelText(s.travel.v)}`)] : null),
     ) : h('p', { class: 'muted' }, state.edit ? '這天還沒有住宿資料（請在試算表合併儲存格設定住宿天數）' : '這天沒有住宿資料'));
 
   const groundFilled = d.ground.some((g) => g.v) || d.groundPrice?.v;
