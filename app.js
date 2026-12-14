@@ -2738,7 +2738,16 @@ function renderNotes() {
       state.edit ? addPhraseForm() : null)), sortCard('notes', 'theme', themeCard())]),
     h('a', { class: 'help-link', href: 'help.html' }, ico('chat'), '使用說明：記帳、導航、給司機看怎麼用 →'),
     window.openPrint ? h('div', { class: 'share-row print-row' }, h('button', { class: 'link', onclick: () => window.openPrint() }, '🖨️ 列印 / 存 PDF')) : null,
+    sheetLinkBtn(),
   ];
+}
+/* 「📊 打開 Google 試算表」（照 JoTrip b70b19a 的按鈕）：北海道的試算表 ID 本來就寫在 config.js（公開、只能檢視），
+ * 不用像 JoTrip 跟 WebApi.gs 要網址；只給這支手機輸入過編輯密碼的人看，一般看行程的人用不到 */
+function sheetLinkBtn() {
+  let token = '';
+  try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch {}
+  if (!CFG.SHEET_ID || !token) return null;
+  return h('div', { class: 'share-row print-row' }, h('a', { class: 'link', href: `https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/edit`, target: '_blank', rel: 'noopener' }, '📊 打開 Google 試算表'));
 }
 
 /** 依目的地帶入常用的日常用語（句子在 phrases.js，跟 TripKit 同一份）：只補還沒有的（用中文那欄比對） */
