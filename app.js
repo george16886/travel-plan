@@ -1697,9 +1697,14 @@ const TRANSPORT_ICONS = [
   [/走路|步行|徒步|walk/i, '🚶'], [/飛機|航班|flight/i, '✈️'],
   [/JR|電車|列車|火車|地鐵|地下鉄|捷運|快速|特急|train|metro|subway/i, '🚆'],
 ];
-/** 依文字猜交通方式的圖示（猜不到就是 🚆） */
-const transportIcon = (t) => (TRANSPORT_ICONS.find(([re]) => re.test(t || '')) || [null, '🚆'])[1];
+/** 依文字猜交通方式的圖示；猜不到時：有「A → B」是 🚆，其他（例如「取車 10:00・預約編號」這種補充）不加圖示 */
+const transportIcon = (t) => (TRANSPORT_ICONS.find(([re]) => re.test(t || '')) || [null, routeEnds(t) ? '🚆' : ''])[1];
 const isCar = (t) => /租車|レンタカー|自駕|開車|rent.?a.?car|car rental/i.test(t || '');
+/** 這段要查開車還是大眾運輸：有寫交通方式就照寫的（租車、計程車＝開車；JR、巴士…＝大眾運輸），沒寫才看這天有沒有租車 */
+const driveFor = (t, carDay) => {
+  const m = TRANSPORT_ICONS.find(([re]) => re.test(t || ''));
+  return m ? m[1] === '🚗' || m[1] === '🚕' : carDay;
+};
 /** 「JR 快速 新千歲→小樽」「北海道 札幌市 -> 小樽市」→ ['新千歲', '小樽']：箭頭前面最後一個詞、後面第一個詞 */
 function routeEnds(t) {
   const p = String(t || '').split(/\s*(?:→|->|➡️?|⇒|➝)\s*/).map((s) => s.trim()).filter(Boolean);
@@ -1757,7 +1762,8 @@ function transportCard(P) {
     }
     let moved = false;
     for (const g of d.ground) {
-      if (!g.v || /^[?？\s]+$/.test(g.v)) continue; // 「??」是還沒決定，不列
+      // 「??」是還沒決定；看不出交通方式、也沒有「A → B」的是補充說明（例如取車時間、預約編號）：都不列
+      if (!g.v || /^[?？\s]+$/.test(g.v) || !transportIcon(g.v)) continue;
       const key = g.r + ':' + g.c;
       if (seen.has(key)) { moved = true; continue; }
       seen.add(key);
@@ -1818,9 +1824,9 @@ function renderDay(d, idx, P) {
   const ground = groundFilled || state.edit || regionEnds ? h('section', { class: 'card' },
     h('h2', null, ico('train'), '交通'),
     h('ul', { class: 'plain ground-list' }, d.ground.map((g, i) => (g.v || state.edit) ? h('li', null,
-      g.v && !state.edit && !/^[?？\s]+$/.test(g.v) ? h('span', { class: 'tr-icon' }, transportIcon(g.v)) : null,
+      g.v && !state.edit ? h('span', { class: 'tr-icon' }, /^[?？\s]+$/.test(g.v) ? '' : transportIcon(g.v)) : null,
       field(g, { placeholder: i === 0 ? '例如：JR 快速 エアポート 新千歲→小樽' : car ? '例如：取車 新千歲機場 10:00・預約編號 ABC123' : '' }), spanNote(g),
-      routeBtn(routeEnds(g.v), isCar(g.v) || !!car)) : null)),
+      routeBtn(routeEnds(g.v), driveFor(g.v, !!car))) : null)),
     regionEnds ? routeBtn(regionEnds, !!car) : null,
     car ? carCard(d, car) : null,
     (d.groundPrice?.v || state.edit) ? h('p', { class: 'muted' }, '交通費 NT$ ', field(d.groundPrice, { numeric: true, noLink: true }), d.groundPrice?.span && d.groundPrice.v ? '（整段）' : null,
