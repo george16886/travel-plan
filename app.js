@@ -1642,6 +1642,8 @@ function renderOverview(P) {
         h('div', { class: 'stay-main' }, field(s.name, { cls: 'strong' }), h('div', { class: 'muted', translate: 'no' }, field(s.addr)), s.price?.v ? h('div', { class: 'muted' }, `NT$ ${fmtMoney(num(s.price.v))}`) : null),
         mapBtn(s.addr?.v || s.name.v, s.hotel?.l));
     }))));
+  const tr = transportCard(P);
+  if (tr) cards.push(sortCard('overview', 'transport', tr));
   cards.push(sortCard('overview', 'days', h('section', { class: 'card' },
     h('h2', null, ico('cal'), '每日行程'),
     h('ol', { class: 'timeline' }, days.map((d, i) => {
@@ -1688,6 +1690,91 @@ function addFlightButton(days) {
   return h('div', { class: 'add-row' }, sel, h('small', { class: 'muted' }, '會寫在行程表「天上交通」那天和下一欄'));
 }
 
+/* ---------- 交通：圖示、查路線、租車、交通費記帳 ---------- */
+const TRANSPORT_ICONS = [
+  [/租車|レンタカー|自駕|開車|rent.?a.?car|car rental/i, '🚗'], [/計程車|タクシー|taxi|uber/i, '🚕'],
+  [/巴士|公車|客運|接駁|バス|bus/i, '🚌'], [/新幹線/, '🚄'], [/船|フェリー|ferry/i, '⛴️'],
+  [/走路|步行|徒步|walk/i, '🚶'], [/飛機|航班|flight/i, '✈️'],
+  [/JR|電車|列車|火車|地鐵|地下鉄|捷運|快速|特急|train|metro|subway/i, '🚆'],
+];
+/** 依文字猜交通方式的圖示（猜不到就是 🚆） */
+const transportIcon = (t) => (TRANSPORT_ICONS.find(([re]) => re.test(t || '')) || [null, '🚆'])[1];
+const isCar = (t) => /租車|レンタカー|自駕|開車|rent.?a.?car|car rental/i.test(t || '');
+/** 「JR 快速 新千歲→小樽」「北海道 札幌市 -> 小樽市」→ ['新千歲', '小樽']：箭頭前面最後一個詞、後面第一個詞 */
+function routeEnds(t) {
+  const p = String(t || '').split(/\s*(?:→|->|➡️?|⇒|➝)\s*/).map((s) => s.trim()).filter(Boolean);
+  if (p.length < 2) return null;
+  const from = p[0].split(/\s+/).at(-1), to = p.at(-1).split(/\s+/)[0];
+  return from && to && from !== to ? [from, to] : null;
+}
+const routeUrl = ([from, to], mode) => 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(from) +
+  '&destination=' + encodeURIComponent(to) + '&travelmode=' + mode;
+function routeBtn(ends, car) {
+  if (!ends || state.edit) return null;
+  return h('a', { class: 'btn route-btn', href: routeUrl(ends, car ? 'driving' : 'transit'), target: '_blank', rel: 'noopener' },
+    `🧭 ${ends[0]} → ${ends[1]} ${car ? '開車' : '大眾運輸'}路線`);
+}
+/** 這天在不在租車的期間（試算表把「租車」橫向合併好幾天，或只寫在這一天） */
+function carSpan(d) {
+  const g = d.ground.find((x) => isCar(x.v));
+  return g ? (g.span || [g.c, g.c]) : null;
+}
+/** 交通費一鍵記帳：打開記一筆，帶入日期、項目、台幣金額和「交通」分類 */
+function groundExpense(d, price) {
+  const item = d.ground.find((g) => g.v)?.v || '交通';
+  const day = price.span ? parsePlan().days.find((x) => x.c === price.span[0]) || d : d;
+  const iso = `${day.date.getFullYear()}-${String(day.date.getMonth() + 1).padStart(2, '0')}-${String(day.date.getDate()).padStart(2, '0')}`;
+  state.expenseDraft = { date: iso, item, amt: String(num(price.v)), cur: 'TWD', sec: '交通' };
+  state.view = 'money'; history.replaceState(null, '', '#money');
+  openExpense(true);
+  window.scrollTo({ top: 0 });
+}
+const CAR_TIPS = [
+  '台灣駕照正本＋日文譯本（監理站申請），還有護照',
+  '冬天北海道：確認是雪胎（スタッドレス），可以的話選四輪傳動；路面結冰慢慢開、車距拉長',
+  'ETC 卡可以跟租車公司借，走高速公路不用停下來繳費',
+  '還車前加滿油（満タン返し），留著加油收據',
+  '導航輸入 MAPCODE 或電話號碼最準',
+  '先確認住宿有沒有停車場、要不要另外付費',
+];
+/** 租車那幾天的提示：今天取車／還車、自駕提醒（期間標在交通那行旁邊） */
+function carCard(d, span) {
+  const today = d.c === span[0] ? '🔑 今天取車' : d.c === span[1] ? '🔙 今天還車（記得加滿油）' : '🚗 租車中';
+  return h('div', { class: 'car-box' },
+    h('div', { class: 'car-head' }, h('b', null, today)),
+    h('details', { class: 'car-tips' }, h('summary', null, '日本自駕提醒'), h('ul', null, CAR_TIPS.map((t) => h('li', null, t)))));
+}
+/** 總覽「交通」：整趟的航班和路上交通照日期排，合併好幾天的只列一次 */
+function transportCard(P) {
+  const { days, flights } = P;
+  const rows = [], seen = new Set();
+  const dayOf = (c) => days.find((x) => x.c === c);
+  for (const d of days) {
+    for (const f of flights.filter((x) => x.dayCol === d.c)) {
+      const no = [f.dep[0]?.v, f.arr[0]?.v].filter(Boolean).join(' ');
+      const where = [f.dep[2]?.v, f.arr[2]?.v].filter(Boolean).join(' → ');
+      rows.push({ d, when: md(d.date), icon: '✈️', text: [no, where, f.dep[1]?.v].filter(Boolean).join('・') });
+    }
+    let moved = false;
+    for (const g of d.ground) {
+      if (!g.v || /^[?？\s]+$/.test(g.v)) continue; // 「??」是還沒決定，不列
+      const key = g.r + ':' + g.c;
+      if (seen.has(key)) { moved = true; continue; }
+      seen.add(key);
+      const a = g.span && dayOf(g.span[0]), b = g.span && dayOf(g.span[1]);
+      rows.push({ d, when: a && b ? `${md(a.date)}–${md(b.date)}` : md(d.date), icon: transportIcon(g.v), text: g.v });
+      moved = true;
+    }
+    const ends = routeEnds(d.region?.v);
+    if (ends && !moved) rows.push({ d, when: md(d.date), icon: '🗺️', text: `${ends[0]} → ${ends[1]}`, muted: true });
+  }
+  if (!rows.length) return null;
+  return h('section', { class: 'card' },
+    h('h2', null, ico('train'), '交通'),
+    h('ul', { class: 'plain transport-list' }, rows.map((x) => h('li', { onclick: () => { state.day = x.d.c; render(); window.scrollTo({ top: 0 }); } },
+      h('span', { class: 'tr-when' }, x.when), h('span', { class: 'tr-icon' }, x.icon), h('span', { class: x.muted ? 'muted' : null }, x.text)))));
+}
+
 function renderDay(d, idx, P) {
   const w = weatherFor(d);
   const head = h('section', { class: 'card day-head' },
@@ -1725,10 +1812,19 @@ function renderDay(d, idx, P) {
     const all = parsePlan().days, a = all.find((x) => x.c === g.span[0]), b = all.find((x) => x.c === g.span[1]);
     return a && b ? h('small', { class: 'muted span-note' }, ` ${md(a.date)}–${md(b.date)}・${g.span[1] - g.span[0] + 1} 天`) : null;
   };
-  const ground = groundFilled || state.edit ? h('section', { class: 'card' },
+  const car = carSpan(d);
+  // 交通格子沒寫箭頭、但這天區域是「A -> B」（換地方住）：用區域查路線；租車那幾天查開車路線
+  const regionEnds = !d.ground.some((g) => routeEnds(g.v)) ? routeEnds(d.region?.v) : null;
+  const ground = groundFilled || state.edit || regionEnds ? h('section', { class: 'card' },
     h('h2', null, ico('train'), '交通'),
-    h('ul', { class: 'plain' }, d.ground.map((g) => (g.v || state.edit) ? h('li', null, field(g, { placeholder: '例如：JR 快速 エアポート 新千歲→小樽' }), spanNote(g)) : null)),
-    (d.groundPrice?.v || state.edit) ? h('p', { class: 'muted' }, '交通費 NT$ ', field(d.groundPrice, { numeric: true, noLink: true }), d.groundPrice?.span && d.groundPrice.v ? '（整段）' : null) : null) : null;
+    h('ul', { class: 'plain ground-list' }, d.ground.map((g, i) => (g.v || state.edit) ? h('li', null,
+      g.v && !state.edit && !/^[?？\s]+$/.test(g.v) ? h('span', { class: 'tr-icon' }, transportIcon(g.v)) : null,
+      field(g, { placeholder: i === 0 ? '例如：JR 快速 エアポート 新千歲→小樽' : car ? '例如：取車 新千歲機場 10:00・預約編號 ABC123' : '' }), spanNote(g),
+      routeBtn(routeEnds(g.v), isCar(g.v) || !!car)) : null)),
+    regionEnds ? routeBtn(regionEnds, !!car) : null,
+    car ? carCard(d, car) : null,
+    (d.groundPrice?.v || state.edit) ? h('p', { class: 'muted' }, '交通費 NT$ ', field(d.groundPrice, { numeric: true, noLink: true }), d.groundPrice?.span && d.groundPrice.v ? '（整段）' : null,
+      d.groundPrice?.v && num(d.groundPrice.v) && !state.edit ? h('button', { class: 'link ground-expense', onclick: () => groundExpense(d, d.groundPrice) }, '💰 記到帳上') : null) : null) : null;
 
   const placesByName = new Map(parsePlaces().list.map((p) => [p.name.v, p]));
   const doneCount = d.items.filter((x) => isDone(x.v)).length;
@@ -2223,7 +2319,7 @@ function addExpenseForm(M, secs) {
   const meIdx = names.indexOf(getMe());
   payer.value = D.payer || String(meIdx >= 0 ? meIdx : 0);
   const cur = h('select', { class: 'cur' }, h('option', { value: 'JPY' }, '¥ 日圓'), h('option', { value: 'TWD' }, 'NT$ 台幣'));
-  cur.value = fx.cur || 'JPY';
+  cur.value = D.cur || fx.cur || 'JPY';
   const amt = h('input', { class: 'in', inputmode: 'decimal' });
   amt.value = D.amt || '';
   const preview = h('div', { class: 'fx-preview' });
