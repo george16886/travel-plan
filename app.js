@@ -170,14 +170,22 @@ function parsePlan() {
     });
   }
 
+  // 交通：橫向合併好幾天的格子（例如「租車」合併 12/29～12/31），每一天都讀合併範圍最左邊那格，
+  // 編輯也改那一格；span 記下涵蓋的欄，畫面上標出是哪幾天
+  const spanRef = (r, c) => {
+    const m = sheet(S).merges.find(([r1, c1, r2, c2]) => r >= r1 && r <= r2 && c >= c1 && c <= c2 && c2 > c1);
+    const x = ref(S, m ? m[0] : r, m ? m[1] : c);
+    if (m) x.span = [m[1], m[3]];
+    return x;
+  };
   days.forEach((d) => {
     d.region = rRegion >= 0 ? ref(S, rRegion, d.c) : null;
     d.ground = [];
     if (rGround >= 0) {
       const end = rGroundPrice >= 0 ? rGroundPrice : rGround + 3;
-      for (let r = rGround; r < end; r++) d.ground.push(ref(S, r, d.c));
+      for (let r = rGround; r < end; r++) d.ground.push(spanRef(r, d.c));
     }
-    d.groundPrice = rGroundPrice >= 0 ? ref(S, rGroundPrice, d.c) : null;
+    d.groundPrice = rGroundPrice >= 0 ? spanRef(rGroundPrice, d.c) : null;
     d.stay = stays.find((s) => d.c >= s.s && d.c <= s.e) || null;
     d.checkout = stays.find((s) => d.c === s.e + 1) || null;
     d.flights = flights.filter((f) => f.dayCol === d.c);
@@ -1711,10 +1719,16 @@ function renderDay(d, idx, P) {
     ) : h('p', { class: 'muted' }, state.edit ? '這天還沒有住宿資料（請在試算表合併儲存格設定住宿天數）' : '這天沒有住宿資料'));
 
   const groundFilled = d.ground.some((g) => g.v) || d.groundPrice?.v;
+  // 試算表合併好幾天的交通（例如租車 12/29～12/31）：標出涵蓋哪幾天
+  const spanNote = (g) => {
+    if (!g?.span || !g.v) return null;
+    const all = parsePlan().days, a = all.find((x) => x.c === g.span[0]), b = all.find((x) => x.c === g.span[1]);
+    return a && b ? h('small', { class: 'muted span-note' }, ` ${md(a.date)}–${md(b.date)}・${g.span[1] - g.span[0] + 1} 天`) : null;
+  };
   const ground = groundFilled || state.edit ? h('section', { class: 'card' },
     h('h2', null, ico('train'), '交通'),
-    h('ul', { class: 'plain' }, d.ground.map((g) => (g.v || state.edit) ? h('li', null, field(g, { placeholder: '例如：JR 快速 エアポート 新千歲→小樽' })) : null)),
-    (d.groundPrice?.v || state.edit) ? h('p', { class: 'muted' }, '交通費 NT$ ', field(d.groundPrice, { numeric: true, noLink: true })) : null) : null;
+    h('ul', { class: 'plain' }, d.ground.map((g) => (g.v || state.edit) ? h('li', null, field(g, { placeholder: '例如：JR 快速 エアポート 新千歲→小樽' }), spanNote(g)) : null)),
+    (d.groundPrice?.v || state.edit) ? h('p', { class: 'muted' }, '交通費 NT$ ', field(d.groundPrice, { numeric: true, noLink: true }), d.groundPrice?.span && d.groundPrice.v ? '（整段）' : null) : null) : null;
 
   const placesByName = new Map(parsePlaces().list.map((p) => [p.name.v, p]));
   const doneCount = d.items.filter((x) => isDone(x.v)).length;
