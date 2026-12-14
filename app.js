@@ -2531,12 +2531,18 @@ function prepStatus() {
   const checked = packChecked();
   return { total: items.length, done: items.filter((v) => checked[v]).length };
 }
+/* 有租車（行程表交通寫了「租車」）：去日本開車要帶台灣駕照正本＋日文譯本。
+ * 台灣沒有加入日內瓦公約，台灣發的國際駕照在日本不能用 */
+const CAR_PREP = '台灣駕照正本＋日文譯本（監理站辦）';
+const tripHasCar = () => parsePlan().days.some((d) => carSpan(d));
+const hasCarPrep = (items) => items.some((v) => /日文譯本/.test(v));
 /** 依目的地加一個「出發前要辦」分類（寫在 A 欄第一個空的列，跳過「須採購」那欄） */
 function addPrep() {
   if (!ensureToken(addPrep)) return;
   const rows = sheet('物品').rows;
   const buyCol = (rows[0] || []).findIndex((x) => x?.v === '須採購');
-  const [, items] = PREP[tripCountry()] || PREP._;
+  const [, base] = PREP[tripCountry()] || PREP._;
+  const items = tripHasCar() && tripCountry() === 'JP' ? [...base, CAR_PREP] : base;
   const cols = { 1: { v: PREP_NAME } };
   let c = 1;
   for (const v of items) { c++; if (c - 1 === buyCol) c++; cols[c] = { v }; }
@@ -2583,6 +2589,17 @@ function renderPack() {
     return li;
   };
   const nextEmpty = (row, skip) => { let c = 1; while (row[c] || c === skip) c++; return c; };
+  // 有租車又是去日本：出發前清單還沒有「日文譯本」就提醒；物品寫了「國際駕照」也提醒它在日本不能用
+  const allText = cats.flatMap((c) => c.items.map((x) => x.v));
+  const intl = cats.flatMap((c) => c.items).find((x) => /國際駕照/.test(x.v));
+  const carTip = tripCountry() === 'JP' && tripHasCar() && (!hasCarPrep(allText) || intl) && !state.edit ? h('section', { class: 'card car-prep' },
+    h('b', null, '🚗 有租車：要帶「台灣駕照正本＋日文譯本」'),
+    h('p', { class: 'muted' }, '日文譯本到監理站辦（帶身分證和駕照，當場拿到）。開車時駕照、譯本、護照都要帶在身上。'),
+    intl ? h('p', { class: 'warn' }, `⚠️ 清單裡的「${intl.v}」在日本不能用：台灣沒有加入日內瓦公約，台灣發的國際駕照日本不承認，要換成日文譯本。`) : null,
+    !hasCarPrep(allText) ? h('button', { class: 'btn', onclick: () => {
+      if (prep) { if (ensureToken()) queueOps([{ op: 'set', sheet: S, row: prep.r + 1, col: nextEmpty(prep.row, buyCol) + 1, v: CAR_PREP, old: '' }], { now: true, reload: true }); }
+      else addPrep();
+    } }, prep ? '＋ 加到出發前要辦' : '＋ 加入出發前檢查清單（含日文譯本）') : null) : null;
   return [
     h('section', { class: 'card' },
       h('div', { class: 'progress-head' }, h('b', null, `已打包 ${done} / ${all.length}`),
@@ -2590,6 +2607,7 @@ function renderPack() {
       h('div', { class: 'progress' }, h('div', { style: `width:${all.length ? (done / all.length) * 100 : 0}%` })),
       h('small', { class: 'muted' }, '勾選只存在這支手機上，不會改到試算表。')),
     h('div', { class: 'pack-grid' },
+      carTip,
       !prep && !started ? h('button', { class: 'add-sec prep-add', onclick: addPrep }, `＋ 加入出發前檢查清單${country ? `（${country}）` : ''}`, h('small', null, 'eSIM、入境登記、換錢、保險…')) : null,
       sortCards('pack', [...cats.map((c) => sortCard('pack', 'cat:' + c.name, h('section', { class: 'card' + (c === prep ? ' prep-card' : '') }, h('h2', null, state.edit ? packCatInput(c, cats) : c.name,
           c === prep && !state.edit ? h('small', { class: 'muted' }, ` ${c.items.filter((x) => checked[x.v]).length} / ${c.items.length}`) : null),
