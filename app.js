@@ -604,7 +604,7 @@ const linkTip = () => h('span', { class: 'link-tip' }, '📍 地圖要準：在 
 
 /** 回傳 Promise：有輸入框 → 輸入的文字（取消是 null）；沒有 → true / null */
 function uiDialog({ title, text, input = false, value = '', placeholder = '', type = 'text', multiline = false, readonly = false,
-  ok = '確定', cancel = '取消', danger = false } = {}) {
+  ok = '確定', cancel = '取消', danger = false, body = null } = {}) {
   return new Promise((resolve) => {
     const inp = !input ? null : multiline
       ? h('textarea', { class: 'in', rows: 4, placeholder, readonly: readonly || null })
@@ -622,6 +622,7 @@ function uiDialog({ title, text, input = false, value = '', placeholder = '', ty
       h('div', { class: 'ui-dialog-box' },
         title ? h('h3', null, title) : null,
         text ? h('p', null, text) : null,
+        body,
         inp,
         h('div', { class: 'ui-dialog-btns' },
           cancel ? h('button', { type: 'button', class: 'btn', onclick: () => close(null) }, cancel) : null, okBtn)));
@@ -2712,6 +2713,68 @@ function addPrep() {
   toast('加入出發前檢查清單中…');
 }
 
+/* 建議行李跟自己寫的清單比對：寫法不一樣但算有了的（「日文譯本」＝駕照日文譯本、出發前要辦的「換日圓」＝當地貨幣） */
+const PACK_ALIAS = { 當地貨幣: /日圓|日幣|現金/, 駕照日文譯本: /日文譯本/, 手機充電線: /充電線/, 腸胃藥: /胃藥/, '面紙／濕紙巾': /面紙|紙巾|衛生紙/ };
+/** 依目的地和季節補上建議行李（清單在 packlist.js，跟 JoTrip 同一份）：只列清單裡還沒有的，勾選要補哪些 */
+async function suggestPack() {
+  // 防止連按：送出後到畫面更新前再按，不會重複補
+  if (suggestPack.busy || !ensureToken(suggestPack)) return;
+  suggestPack.busy = true;
+  let sent = false;
+  try { sent = await suggestPackRun(); } finally { setTimeout(() => { suggestPack.busy = false; }, sent ? 15000 : 0); }
+}
+async function suggestPackRun() {
+  let mod;
+  try { mod = await import('./packlist.js'); } catch { return toast('建議清單載入失敗，請檢查網路'), false; }
+  const { packList, packKey, seasonOf } = mod;
+  const cc = tripCountry(), days = parsePlan().days, start = days[0]?.date ? isoDate(days[0].date) : '';
+  // 「隱形眼鏡／眼鏡」這種有一樣就算有
+  const parts = (v) => [packKey(v), ...packKey(v).split(/[／/]/)].filter(Boolean);
+  const texts = sheet('物品').rows.flatMap((row) => (row || []).map((x) => packKey(x?.v))).filter(Boolean); // 分類名稱也算（有「保養品」這一類就不用再補保養品）
+  const have = new Set(texts.flatMap(parts));
+  const has = (v) => parts(v).some((p) => have.has(p)) || texts.some((t) => PACK_ALIAS[packKey(v)]?.test(t));
+  const picks = [];
+  for (const [cat, ...items] of packList({ cc, start, days: days.length })) {
+    for (let v of items) {
+      if (v === '牙刷牙膏' && (have.has('牙刷') || have.has('牙膏'))) v = have.has('牙刷') ? '牙膏' : '牙刷';
+      if (!has(v)) picks.push({ cat, v, on: true });
+    }
+  }
+  if (!picks.length) return toast('建議的東西都已經在清單裡了 👍'), false;
+  const season = { cold: '冬天', hot: '夏天', mild: '春秋' }[seasonOf(cc, start)];
+  const [country] = PREP[cc] || PREP._;
+  const body = h('div', { class: 'pack-picks' }, picks.map((p) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', checked: true, onchange: (e) => { p.on = e.target.checked; } }), p.v)));
+  if (!(await askOk('補上建議的行李？', { text: `依${country || '目的地'}、${season}，清單裡還沒有這些。不用帶的取消勾選：`, body, ok: '補上' }))) return false;
+  const chosen = picks.filter((p) => p.on);
+  if (!chosen.length) return toast('沒有勾選，清單沒有改'), false;
+
+  // 對話框開著的時候清單可能更新過，位置用最新的算
+  const rows = sheet('物品').rows;
+  const buyCol = (rows[0] || []).findIndex((x) => x?.v === '須採購');
+  const ops = [];
+  for (const cat of new Set(chosen.map((p) => p.cat))) {
+    const need = chosen.filter((p) => p.cat === cat).map((p) => p.v);
+    // 分類名稱一樣的優先，再來是多一個字的（「藥品」→「藥品類」）
+    const name = (row) => String(row?.[0]?.v || '').trim();
+    let r = rows.findIndex((row) => name(row) === cat);
+    if (r < 0) r = rows.findIndex((row) => name(row) === cat + '類');
+    if (r >= 0) {
+      // 接在這一類後面的空格（跳過「須採購」那欄）
+      let c = 1;
+      for (const v of need) { while (rows[r][c] || c === buyCol) c++; ops.push({ op: 'set', sheet: '物品', row: r + 1, col: c + 1, v, old: '' }); c++; }
+    } else {
+      const cols = { 1: { v: cat } };
+      let c = 1;
+      for (const v of need) { c++; if (c - 1 === buyCol) c++; cols[c] = { v }; }
+      ops.push({ op: 'insert', sheet: '物品', startRow: 1, cols, checkCols: Object.keys(cols).map(Number) });
+    }
+  }
+  queueOps(ops, { now: true, reload: true });
+  toast(`補上 ${chosen.length} 樣行李中…`);
+  return true;
+}
+
 function renderPack() {
   const S = '物品';
   const rows = sheet(S).rows;
@@ -2774,6 +2837,7 @@ function renderPack() {
         addItemForm((v) => ensureToken() && queueOps([{ op: 'set', sheet: S, row: c.r + 1, col: nextEmpty(c.row, buyCol) + 1, v, old: '' }], { now: true, reload: true }), c === prep ? '新增要辦的事' : '新增物品')))),
       buyCol >= 0 ? sortCard('pack', 'buy', h('section', { class: 'card' }, h('h2', null, buy.name), h('ul', { class: 'checklist' }, buy.items.map(item)),
         addItemForm((v) => ensureToken() && queueOps([{ op: 'append', sheet: S, col: buyCol + 1, startRow: 2, v }], { now: true, reload: true }), '新增要買的東西'))) : null]),
+      !started ? h('button', { class: 'add-sec pack-suggest', onclick: suggestPack }, '✨ 依目的地和季節補上建議行李', h('small', null, '只列還沒有的，例如冬天的發熱衣、手套')) : null,
       h('button', { class: 'add-sec', onclick: async () => {
         if (!ensureToken()) return;
         const name = ((await askText('新增行李分類', { placeholder: '例如：滑雪裝備、3C' })) || '').trim();

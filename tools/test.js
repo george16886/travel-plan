@@ -33,7 +33,12 @@ const { pathToFileURL } = require('url');
 import(pathToFileURL(path.join(ROOT, 'phrases.js')).href).then((m) => {
   const P = m.phraseList('JP');
   check(P && P[0][0] === '日文' && P[1].length === 11 && P[1].every((r) => r[0] && r[1] && r[2]), 'phrases.js 的日文常用語完整');
-}).catch((e) => check(false, 'phrases.js 載入失敗：' + e.message)).then(() => {
+}).catch((e) => check(false, 'phrases.js 載入失敗：' + e.message))
+// 建議行李（packlist.js 也是 ES 模組）
+.then(() => import(pathToFileURL(path.join(ROOT, 'packlist.js')).href)).then((m) => {
+  const all = m.packList({ cc: 'JP', start: '2026-12-26', days: 15 }).flat();
+  check(['發熱衣', '手套', '暖暖包'].every((v) => all.includes(v)) && !all.some((v) => /轉接頭/.test(v)), 'packlist.js 的日本冬天建議行李完整');
+}).catch((e) => check(false, 'packlist.js 檢查失敗：' + e.message)).then(() => {
 if (failed) { console.error(`\n${failed} 項沒通過`); process.exit(1); }
 console.log('\n全部通過');
 });
