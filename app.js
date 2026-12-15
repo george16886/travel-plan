@@ -546,6 +546,7 @@ async function flush() {
     delete j.ok; delete j.results; delete j.conflicts; delete j.dup;
     // 存檔的回應沒有 kit（WebApi.gs 版本）：沿用讀取時拿到的，不然存完一次就以為 WebApi.gs 是舊版（外觀卡片會叫人重新部署）
     if (j.kit == null && state.data?.kit != null) j.kit = state.data.kit;
+    if (j.pw == null && state.data?.pw != null) j.pw = state.data.pw;
     state.syncedAt = Date.now();
     if (queuePending()) {
       // 送出後又改了東西（畫面上已經有）：先留著畫面上的版本，下一次存檔會拿到全部
@@ -2957,7 +2958,40 @@ function sheetLinkBtn() {
   let token = '';
   try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch {}
   if (!CFG.SHEET_ID || !token) return null;
-  return h('div', { class: 'share-row print-row' }, h('a', { class: 'link', href: `https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/edit`, target: '_blank', rel: 'noopener' }, '📊 打開 Google 試算表'));
+  return h('div', { class: 'share-row print-row' }, state.data?.pw ? h('button', { class: 'link', onclick: changePassword }, '🔑 更改編輯密碼') : null, h('a', { class: 'link', href: `https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/edit`, target: '_blank', rel: 'noopener' }, '📊 打開 Google 試算表'));
+}
+
+/** 換編輯密碼（照 JoTrip；要現在的密碼，WebApi.gs 的 password_）。WebApi.gs 還沒更新的話，讀取的資料沒有 pw，按鈕不會出現 */
+async function changePassword() {
+  const inp = (label, hint) => {
+    const el = h('input', { class: 'in', type: 'password', autocomplete: 'off' });
+    return { el, row: h('label', { class: 'ui-field' }, h('span', null, label, hint ? h('small', null, hint) : null), el) };
+  };
+  const old = inp('現在的密碼'), pw = inp('新密碼', '8～40 個字'), again = inp('再輸入一次新密碼');
+  const body = h('div', { class: 'ui-fields' }, old.row, pw.row, again.row);
+  let msg = '換了之後，朋友下次記帳或修改時要輸入新密碼。', focus = old.el;
+  for (;;) {
+    const ask = askOk('更改編輯密碼', { text: msg, body, ok: '更改' });
+    focus.focus();
+    if (!(await ask)) return;
+    const o = old.el.value.trim(), p = pw.el.value.trim();
+    if (!o) { msg = '⚠️ 請輸入現在的密碼'; focus = old.el; continue; }
+    if (p.length < 8 || p.length > 40) { msg = '⚠️ 新密碼要 8～40 個字'; focus = pw.el; continue; }
+    if (p !== again.el.value.trim()) { msg = '⚠️ 兩次輸入的新密碼不一樣'; focus = again.el; continue; }
+    toast('更改中…');
+    let j;
+    try {
+      const res = await fetch(CFG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ token: o, action: 'password', password: p }) });
+      j = await res.json();
+    } catch (e) { return toast('不確定有沒有改成功，下次記帳時先試新密碼（' + e.message + '）', 6000); }
+    if (j.changed) {
+      localStorage.setItem(TOKEN_KEY, p);
+      return toast('✅ 編輯密碼改好了，記得告訴朋友', 4000);
+    }
+    if (j.auth === false) { msg = '⚠️ ' + (/錯誤/.test(j.error) ? '現在的密碼不對，沒有更改' : j.error); focus = old.el; continue; }
+    return toast(j.error || '更改失敗', 4000);
+  }
 }
 
 /** 依目的地帶入常用的日常用語（句子在 phrases.js，跟 TripKit 同一份）：只補還沒有的（用中文那欄比對） */

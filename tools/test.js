@@ -28,6 +28,25 @@ for (const file of gsFiles) {
   check(!/AIza[\w-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY/.test(code), `${file} 沒有寫死金鑰`);
 }
 
+// 換編輯密碼：用假的 Apps Script 服務跑 doPost（不連線）
+{
+  const props = { EDIT_TOKEN: 'old-pass-1' }, cache = {};
+  let wrote = 0;
+  const ctx = {
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null, setProperty: (k, v) => { props[k] = v; wrote++; } }) },
+    CacheService: { getScriptCache: () => ({ get: (k) => cache[k] ?? null, put: (k, v) => { cache[k] = v; } }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    ContentService: { createTextOutput: (s) => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 1 } },
+  };
+  vm.createContext(ctx); vm.runInContext(api, ctx);
+  const post = (b) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);
+  const go = (token, password) => post({ token, action: 'password', password });
+  check(go('wrong', 'new-pass-2').auth === false && !wrote, '換密碼：舊密碼不對，不會改');
+  check(!go('old-pass-1', 'short').ok && !go('old-pass-1').ok && !go('old-pass-1', 'x'.repeat(41)).ok && !wrote, '換密碼：新密碼太短、沒填、太長，不會改');
+  check(go('old-pass-1', ' new-pass-2 ').changed && props.EDIT_TOKEN === 'new-pass-2', '換密碼：改成新密碼');
+  check(go('old-pass-1', 'new-pass-3').auth === false && ctx.password_('old-pass-1', 'new-pass-3').auth === false && props.EDIT_TOKEN === 'new-pass-2', '換密碼：舊密碼失效，同時換也不會互相蓋掉');
+}
+
 // 日常用語（phrases.js 是 ES 模組，用 import 載入）
 const { pathToFileURL } = require('url');
 import(pathToFileURL(path.join(ROOT, 'phrases.js')).href).then((m) => {

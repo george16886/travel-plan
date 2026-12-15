@@ -34,6 +34,7 @@ function doGet(e) {
   }
   var out = readAll_();
   out.kit = 3; // 2：地理編碼看得懂 Google 地圖連結（網頁看到這個才會用連結查座標）；3：有「設定」分頁（整趟旅行的主題）
+  out.pw = 1; // 可以在網頁上換編輯密碼（password_）。kit 的數字跟 JoTrip 共用，JoTrip 的 5、6 這裡沒有，所以另外用一個欄位
   return json_(out);
 }
 
@@ -89,6 +90,7 @@ function doPost(e) {
     cache.put('pw-fails', String(fails + 1), 600);
     return json_({ ok: false, error: '編輯密碼錯誤', auth: false });
   }
+  if (body.action === 'password') return json_(password_(token, body.password));
 
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -119,6 +121,23 @@ function doPost(e) {
     data.results = results;
     data.conflicts = conflicts;
     return json_(data);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 換編輯密碼 {token: 舊密碼, action:'password', password: 新密碼} → {ok, changed}。舊密碼在 doPost 核對過了（照 JoTrip；網址是公開的，新密碼至少 8 個字） */
+function password_(old, v) {
+  var p = String(v === undefined || v === null ? '' : v).trim();
+  if (p.length < 8 || p.length > 40) return { ok: false, error: '編輯密碼要 8～40 個字' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var props = PropertiesService.getScriptProperties();
+    // 兩個人同時換：後到的舊密碼已經不對了，不蓋掉先換好的
+    if (props.getProperty('EDIT_TOKEN') !== old) return { ok: false, error: '編輯密碼錯誤', auth: false };
+    props.setProperty('EDIT_TOKEN', p);
+    return { ok: true, changed: true };
   } finally {
     lock.releaseLock();
   }
