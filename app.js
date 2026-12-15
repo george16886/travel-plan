@@ -156,7 +156,9 @@ function parsePlan() {
   }
   function makeFlight(a, b) {
     const dayCol = [a, b].find((c) => days.some((d) => d.c === c));
-    return { a, b, dayCol, dep: flightRows.map((r) => ref(S, r, a)), arr: flightRows.map((r) => ref(S, r, b)) };
+    // 誰搭這班：寫在航空公司上面那列（「天上交通」那一列），出發或抵達那欄都可以
+    const who = [a, b].filter((c) => c > 0).map((c) => ref(S, rAir, c)); // A 欄是「天上交通」標籤，不是名字
+    return { a, b, dayCol, who: who.find((x) => x.v) || who[0], dep: flightRows.map((r) => ref(S, r, a)), arr: flightRows.map((r) => ref(S, r, b)) };
   }
 
   // 住宿：用合併儲存格判斷每段住宿涵蓋哪幾天
@@ -1705,17 +1707,18 @@ function flightCard(f, days) {
       day ? h('span', { class: 'pill' }, `${md(day.date)} (${WEEK[day.date.getDay()]})`) : null,
       state.edit
         ? h('span', { class: 'fl-no' }, field(f.dep[0], { placeholder: '航空公司', noLink: true }), field(f.arr[0], { placeholder: '航班號碼', noLink: true }))
-        : h('b', { class: 'fl-no' }, [f.dep[0]?.v, f.arr[0]?.v].filter(Boolean).join(' '))),
+        : h('b', { class: 'fl-no' }, [f.dep[0]?.v, f.arr[0]?.v].filter(Boolean).join(' ')),
+      f.who.v || state.edit ? h('span', { class: 'fl-who' }, '👤 ', field(f.who, { placeholder: '誰搭這班，例如 Yong、George', noLink: true })) : null),
     h('div', { class: 'fl-body' }, side(f.dep, '出發'), h('div', { class: 'fl-arrow' }, '✈'), side(f.arr, '抵達')));
 }
 
 /* ---------- 誰先回家：大家搭不同天的飛機回台灣 ---------- */
-/** 文字裡寫了哪些成員（例如「AirAsia (Dolly)」）；英文名字前後不能還有英文字母，免得短名字對到別的字 */
+/** 文字裡寫了哪些成員（例如「Yong、George」）；英文名字前後不能還有英文字母，免得短名字對到別的字 */
 function namesIn(text, names) {
   return names.map((n, i) => i).filter((i) => names[i] &&
     new RegExp('(^|[^\\p{Script=Latin}])' + names[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{Script=Latin}])', 'iu').test(text));
 }
-/** 每個人哪一天飛回台灣。回程＝抵達台灣的航班；名字寫在航班的格子裡（航空公司那格最方便）。
+/** 每個人哪一天飛回台灣。回程＝抵達台灣的航班；名字寫在航空公司上面那列（f.who），沒寫才看航班格子裡有沒有名字。
  * 只剩一班沒寫名字，其他人就算搭那一班。leave[i] 是行程表的欄，不知道是 null；全部知道（ok）才判斷誰還在。
  * 只有一班回程就回 null：大家一起回家，不用分 */
 function homeFlights(P) {
@@ -1724,7 +1727,7 @@ function homeFlights(P) {
   if (homes.length < 2 || names.length < 2) return null;
   const leave = names.map(() => null);
   const unnamed = homes.filter((f) => {
-    const who = namesIn([...f.dep, ...f.arr].map((x) => x?.v || '').join(' / '), names);
+    const who = namesIn(f.who.v || [...f.dep, ...f.arr].map((x) => x?.v || '').join(' / '), names);
     who.forEach((i) => (leave[i] = f.dayCol));
     return !who.length;
   });
@@ -1756,7 +1759,7 @@ function homeHint(P) {
   const H = homeFlights(P);
   if (!H || H.ok) return null;
   const miss = H.names.filter((_, i) => H.leave[i] == null).join('、');
-  return h('p', { class: 'muted home-hint' }, `✏️ 還不知道${miss}搭哪一班回家：在航空公司那格加上名字就好，例如「AirAsia (${H.names[0]})」`);
+  return h('p', { class: 'muted home-hint' }, `✏️ 還不知道${miss}搭哪一班回家：在試算表航空公司上面那一格寫名字就好，例如「${H.names.slice(0, 2).join('、')}」`);
 }
 
 function addFlightButton(days) {
@@ -1881,7 +1884,7 @@ function transportCard(P) {
     const fl = flights.filter((x) => x.dayCol === d.c).map((f) => {
       const no = [f.dep[0]?.v, f.arr[0]?.v].filter(Boolean).join(' ');
       const where = [f.dep[2]?.v, f.arr[2]?.v].filter(Boolean).join(' → ');
-      return { d, when: md(d.date), icon: '✈️', text: [no, where, f.dep[1]?.v].filter(Boolean).join('・') };
+      return { d, when: md(d.date), icon: '✈️', text: [no, where, f.dep[1]?.v, f.who.v].filter(Boolean).join('・') };
     });
     const flLast = days.length > 1 && d === days.at(-1);
     if (!flLast) rows.push(...fl);
