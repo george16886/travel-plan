@@ -638,7 +638,8 @@ function uiDialog({ title, text, input = false, value = '', placeholder = '', ty
     const submit = () => close(inp && !readonly ? inp.value : true);
     const key = (e) => {
       if (e.key === 'Escape') close(null);
-      else if (e.key === 'Enter' && !multiline) { e.preventDefault(); submit(); }
+      // 停在按鈕上就讓它按那顆（不然停在「取消」按 Enter 也會變成確定）；注音選字的 Enter 不算
+      else if (e.key === 'Enter' && !multiline && !e.isComposing && e.target.tagName !== 'BUTTON') { e.preventDefault(); submit(); }
     };
     const okBtn = h('button', { type: 'button', class: 'btn primary-btn' + (danger ? ' danger' : ''), onclick: submit }, ok);
     const wrap = h('div', { class: 'ui-dialog', role: 'dialog', 'aria-modal': 'true' },
