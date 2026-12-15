@@ -1643,6 +1643,16 @@ function renderPlan() {
     }, h('b', null, md(d.date)), h('small', null, `${themeIcon(d.theme?.v)}D${i + 1} ${WEEK[d.date.getDay()]}`),
       d.region?.v ? h('small', { class: 'chip-city' }, chipCity(d.region.v)) : null)));
 
+  // 重畫後日期列會回到最左邊：換了一天就把選中的那天捲到中間，同一天（例如自動更新）就留在原本的位置
+  const old = document.querySelector('.day-chips');
+  const keep = old && renderPlan.chipDay === state.day ? old.scrollLeft : null;
+  renderPlan.chipDay = state.day;
+  state.afterRender.push(() => {
+    const a = chips.querySelector('.chip.active');
+    if (keep !== null) chips.scrollLeft = keep;
+    else if (a) chips.scrollLeft += a.getBoundingClientRect().left + a.offsetWidth / 2 - chips.getBoundingClientRect().left - chips.clientWidth / 2;
+  });
+
   if (state.day === 'all') return [chips, renderOverview(P)];
   const d = days.find((x) => x.c === state.day) || days[0];
   const idx = days.indexOf(d);
