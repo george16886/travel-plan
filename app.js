@@ -619,6 +619,12 @@ const DONE_RE = /^✅\s*/;
 const isDone = (v) => DONE_RE.test(v || '');
 const stripDone = (v) => (v || '').replace(DONE_RE, '');
 
+/* 輸入法（注音等）選字中的 Enter、Esc 只給輸入法用，不傳到網頁：不然選字會提早送出、取消選字會關掉整個表單。
+ * Safari 選完字的那一下 Enter，isComposing 已經是 false，要看 keyCode 229（照 JoTrip cc18a9e，這裡統一擋，所有對話框、表單都有效） */
+window.addEventListener('keydown', (e) => {
+  if ((e.isComposing || e.keyCode === 229) && (e.key === 'Enter' || e.key === 'Escape')) e.stopImmediatePropagation();
+}, true);
+
 /* ---------- 網頁自己的對話框（取代 prompt / confirm：手機瀏覽器連續跳幾次系統對話框，
    會出現「Suppress dialogs」，按了之後網頁就再也跳不出對話框） ---------- */
 
@@ -638,8 +644,8 @@ function uiDialog({ title, text, input = false, value = '', placeholder = '', ty
     const submit = () => close(inp && !readonly ? inp.value : true);
     const key = (e) => {
       if (e.key === 'Escape') close(null);
-      // 停在按鈕上就讓它按那顆（不然停在「取消」按 Enter 也會變成確定）；注音選字的 Enter 不算
-      else if (e.key === 'Enter' && !multiline && !e.isComposing && e.target.tagName !== 'BUTTON') { e.preventDefault(); submit(); }
+      // 停在按鈕上就讓它按那顆（不然停在「取消」按 Enter 也會變成確定）
+      else if (e.key === 'Enter' && !multiline && e.target.tagName !== 'BUTTON') { e.preventDefault(); submit(); }
     };
     const okBtn = h('button', { type: 'button', class: 'btn primary-btn' + (danger ? ' danger' : ''), onclick: submit }, ok);
     const wrap = h('div', { class: 'ui-dialog', role: 'dialog', 'aria-modal': 'true' },
@@ -2100,7 +2106,7 @@ function addItemForm(onAdd, placeholder = '新增行程，例如：14:00 小樽�
     if (onAdd(l && v !== l ? v.replace(l, '').trim() : v, l) === false) return; // 例如沒輸入密碼：保留文字
     input.value = '';
   };
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) submit(); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
   return h('div', { class: 'add-row' }, input, h('button', { class: 'primary', onclick: submit }, '＋ 新增'));
 }
 
@@ -2659,7 +2665,7 @@ function addPlanItemForm(close) {
     toast(`已加到 ${md(P.days.find((d) => d.c === c).date)}`);
     close();
   };
-  text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) submit(); });
+  text.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
   return h('div', { class: 'add-form plan-add' },
     h('label', { class: 'cf-field' }, h('span', null, '哪一天'), day),
     h('label', { class: 'cf-field' }, h('span', null, '要做什麼'), text),
