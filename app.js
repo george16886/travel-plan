@@ -113,8 +113,15 @@ function parsePlan() {
   const rRegion = findRow(S, '區域');
   const rAir = findRow(S, '天上交通');
   const rGround = findRow(S, '路上交通');
-  const rGroundPrice = rGround >= 0 ? findRow(S, 'Price (NT$)', rGround) : -1;
   const rStay = findRow(S, '住宿');
+  // 路上交通可以有好幾段，每段到自己的「Price (NT$)」為止（例如先 JR、再租車）；住宿之前的都算
+  const groundLegs = [];
+  if (rGround >= 0) {
+    const stop = rStay > rGround ? rStay : rows.length;
+    let from = rGround;
+    for (let r = rGround + 1; r < stop; r++) if ((rows[r]?.[0]?.v || '').trim() === 'Price (NT$)') { groundLegs.push({ from, price: r }); from = r + 1; }
+    if (!groundLegs.length) groundLegs.push({ from: rGround, price: -1 });
+  }
   const rHotel = findRow(S, '酒店', rStay);
   const rAddr = findRow(S, '地址', rStay);
   const rPeople = findRow(S, '人數', rStay);
@@ -180,12 +187,13 @@ function parsePlan() {
   };
   days.forEach((d) => {
     d.region = rRegion >= 0 ? ref(S, rRegion, d.c) : null;
-    d.ground = [];
-    if (rGround >= 0) {
-      const end = rGroundPrice >= 0 ? rGroundPrice : rGround + 3;
-      for (let r = rGround; r < end; r++) d.ground.push(spanRef(r, d.c));
-    }
-    d.groundPrice = rGroundPrice >= 0 ? spanRef(rGroundPrice, d.c) : null;
+    d.legs = groundLegs.map(({ from, price }) => {
+      const ground = [];
+      for (let r = from; r < (price >= 0 ? price : from + 3); r++) ground.push(spanRef(r, d.c));
+      return { ground, price: price >= 0 ? spanRef(price, d.c) : null };
+    });
+    // 全部段落合在一起（租車判斷、總覽、列印用）；還沒填的「起點」「終點」不算
+    d.ground = d.legs.flatMap((l) => l.ground).filter((g) => !isBlankEnd(g.v));
     d.stay = stays.find((s) => d.c >= s.s && d.c <= s.e) || null;
     d.checkout = stays.find((s) => d.c === s.e + 1) || null;
     d.flights = flights.filter((f) => f.dayCol === d.c);
@@ -1750,15 +1758,19 @@ function alreadyLogged(sec, amount, words) {
   return parseMoney().items.some((it) => (it.sec === sec && amt && Math.round(it.total) === amt) ||
     ws.some((w) => `${it.item.v || ''} ${it.note.v || ''}`.includes(w)));
 }
-const groundCell = (d) => d.ground.find((g) => g.v && transportIcon(g.v)) || d.ground.find((g) => g.v);
-const groundItem = (d) => groundCell(d)?.v || '交通';
+// 只寫了「起點」「終點」、後面還沒填的格子
+const isBlankEnd = (v) => /^\s*(起點|終點)\s*[:：]?\s*$/.test(v || '');
+// leg：一段交通（parsePlan 的 d.legs）
+const groundCell = (leg) => leg.ground.find((g) => g.v && transportIcon(g.v)) || leg.ground.find((g) => g.v && !isBlankEnd(g.v));
+const groundItem = (leg) => (groundCell(leg)?.v || '交通').trim();
 // 記帳項目可以帶的連結：只收 http(s)（Google 地圖、訂房、車票網站…）（照 JoTrip 92f75b7）
 const webLink = (...ls) => ls.find((l) => /^https?:\/\//i.test(l || '')) || '';
-const groundLogged = (d) => alreadyLogged('交通', d.groundPrice.v, [groundItem(d)]);
-function groundExpense(d, price) {
+const groundLogged = (leg) => alreadyLogged('交通', leg.price.v, [groundCell(leg)?.v]);
+function groundExpense(d, leg) {
+  const { price } = leg;
   const day = price.span ? parsePlan().days.find((x) => x.c === price.span[0]) || d : d;
   // 交通那一行有超連結（訂票、時刻表）就一起帶到記帳；沒有就用交通費那格的
-  openExpenseDraft({ date: isoDate(day.date), item: groundItem(d), link: webLink(groundCell(d)?.l, price.l), amt: String(num(price.v)), cur: 'TWD', sec: '交通' });
+  openExpenseDraft({ date: isoDate(day.date), item: groundItem(leg), link: webLink(groundCell(leg)?.l, price.l), amt: String(num(price.v)), cur: 'TWD', sec: '交通' });
 }
 /* 住宿：項目寫「住宿小樽」（入住那天的區域，去掉北海道、市町村），備註放住宿全名和幾晚，之後靠名字或金額認出已經記過 */
 function stayPlace(s) {
@@ -1871,7 +1883,8 @@ function renderDay(d, idx, P) {
         s.travel?.v && !isError(s.travel.v) && s.s === d.c ? [h('dt', null, '交通'), h('dd', null, `${carSpan(d) ? '🚗' : '🚆'} 從上一站約 ${travelText(s.travel.v)}`)] : null),
     ) : h('p', { class: 'muted' }, state.edit ? '這天還沒有住宿資料（請在試算表合併儲存格設定住宿天數）' : '這天沒有住宿資料'));
 
-  const groundFilled = d.ground.some((g) => g.v) || d.groundPrice?.v;
+  const legFilled = (l) => l.ground.some((g) => g.v && !isBlankEnd(g.v)) || l.price?.v;
+  const groundFilled = d.legs.some(legFilled);
   // 試算表合併好幾天的交通（例如租車 12/29～12/31）：標出涵蓋哪幾天
   const spanNote = (g) => {
     if (!g?.span || !g.v) return null;
@@ -1885,14 +1898,15 @@ function renderDay(d, idx, P) {
   const regionEnds = !d.ground.some(legEnds) ? routeEnds(d.region?.v) : null;
   const ground = groundFilled || state.edit || regionEnds ? h('section', { class: 'card' },
     h('h2', null, ico('train'), '交通'),
-    h('ul', { class: 'plain ground-list' }, d.ground.map((g, i) => (g.v || state.edit) ? h('li', null,
-      g.v && !state.edit ? h('span', { class: 'tr-icon' }, /^[?？\s]+$/.test(g.v) ? '' : transportIcon(g.v)) : null,
-      field(g, { placeholder: i === 0 ? '例如：JR 快速 エアポート 新千歲→小樽' : car ? '例如：取車 新千歲機場 10:00・預約編號 ABC123' : '' }), spanNote(g),
-      routeBtn(legEnds(g), driveFor(g.v, !!car))) : null)),
+    d.legs.filter((l) => state.edit || legFilled(l)).map((l) => h('div', { class: 'ground-leg' },
+      h('ul', { class: 'plain ground-list' }, l.ground.map((g, i) => ((g.v && !isBlankEnd(g.v)) || state.edit) ? h('li', null,
+        g.v && !state.edit ? h('span', { class: 'tr-icon' }, /^[?？\s]+$/.test(g.v) ? '' : transportIcon(g.v)) : null,
+        field(g, { placeholder: i === 0 ? '例如：JR 快速 エアポート 新千歲→小樽' : car ? '例如：取車 新千歲機場 10:00・預約編號 ABC123' : '' }), spanNote(g),
+        routeBtn(legEnds(g), driveFor(g.v, !!car))) : null)),
+      l.price && (l.price.v || state.edit) ? h('p', { class: 'muted' }, '交通費 NT$ ', field(l.price, { numeric: true, noLink: true }), l.price.span && l.price.v ? '（整段）' : null,
+        num(l.price.v) && !state.edit && !groundLogged(l) ? h('button', { class: 'link ground-expense', onclick: () => groundExpense(d, l) }, '💰 記到帳上') : null) : null)),
     regionEnds ? routeBtn(regionEnds, !!car) : null,
-    car ? carCard(d, car) : null,
-    (d.groundPrice?.v || state.edit) ? h('p', { class: 'muted' }, '交通費 NT$ ', field(d.groundPrice, { numeric: true, noLink: true }), d.groundPrice?.span && d.groundPrice.v ? '（整段）' : null,
-      d.groundPrice?.v && num(d.groundPrice.v) && !state.edit && !groundLogged(d) ? h('button', { class: 'link ground-expense', onclick: () => groundExpense(d, d.groundPrice) }, '💰 記到帳上') : null) : null) : null;
+    car ? carCard(d, car) : null) : null;
 
   const placesByName = new Map(parsePlaces().list.map((p) => [p.name.v, p]));
   const doneCount = d.items.filter((x) => isDone(x.v)).length;
