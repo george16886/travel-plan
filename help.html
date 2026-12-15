@@ -42,6 +42,9 @@
     .warn { background: #fdeceb; }
     code { background: var(--ice); border-radius: 6px; padding: 0 5px; font-size: 0.88em; word-break: break-all; }
     .key { display: inline-block; background: var(--ice); border: 1px solid var(--ice-2); border-radius: 8px; padding: 0 7px; font-size: 0.9em; max-width: 100%; }
+    .cmp { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 10px 0; }
+    .cmp th, .cmp td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--ice-2); }
+    .cmp tr > :first-child { font-weight: 700; width: 22%; }
     .toc { display: flex; flex-wrap: wrap; gap: 6px; }
     .toc a { background: var(--ice); color: var(--navy); text-decoration: none; border-radius: 999px; padding: 3px 12px; font-size: 0.9rem; }
     .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 2px 0 14px; }
@@ -214,6 +217,7 @@
         <li><b>第一次</b>記帳、打勾或新增東西時，會要你輸入<b>編輯密碼</b>（跟揪團的人拿），輸入一次手機就會記住。<b>打錯或密碼換過</b>會請你再輸入一次，剛才記的東西會留著，輸入對的就自動補存</li>
         <li>按右上角 <span class="key">✏️</span> 進入編輯模式，可以改文字、改金額、刪除記帳、調整行程順序；改完按 <span class="key">完成</span></li>
         <li>修改會自動儲存，不用另外按存檔</li>
+        <li>新增<b>航班</b>可以在網頁上做（總覽按 ✏️）；新增<b>住宿</b>、加一段<b>交通</b>、改住幾晚或租車幾天，要<a href="#sheet">在試算表改</a></li>
       </ul>
       <h3 id="sheet">📊 直接在試算表改</h3>
       <p>輸入過編輯密碼的手機，「更多」頁最下面有 <span class="key">📊 打開 Google 試算表</span>，要用有編輯權限的 Google 帳號登入才能改。「行程表」可以加列，但 <b>A 欄的標籤不要改</b>，網頁是靠它找資料的。</p>
@@ -223,6 +227,7 @@
         <li><b>誰搭哪班飛機</b>：名字寫在航空公司上面那一格（「天上交通」那一列）</li>
         <li><b>住宿</b>：名稱、地址、價格都橫向合併，住幾晚就合併幾格</li>
       </ul>
+      <p class="tip">📍 在試算表貼 Google 地圖連結時，如果 Google 問要不要換成<b>智慧型方塊</b>，請選不要。換了之後，網頁要等半小時左右才讀得到裡面的連結，地圖位置可能先不準。</p>
       <p class="tip warn">🔒 這個網頁知道網址的人都看得到，請<b>不要</b>把護照號碼、訂位代號、電話、信用卡資料寫進去；編輯密碼也不要傳給團外的人。</p>
     </section>
 
@@ -241,14 +246,37 @@
       <p>網頁會留下先存好的那個，並提醒你「已被別人改過」。看一下最新內容，需要的話再改一次。</p>
       <h3>記錯帳了怎麼辦？</h3>
       <p>按右上角 ✏️ 進入編輯模式，直接改金額，或按紅色 ✕ 刪掉那筆。</p>
+      <h3>改日期，或多玩一天？</h3>
+      <p>在試算表的「行程表」改第 1 列的日期；要加一天，就在最後一天右邊那欄的第 1 列填日期。航班和訂房的日期要自己確認。</p>
+      <h3>成員名字打錯，或有人臨時加入？</h3>
+      <p>改名字：改試算表「記帳」第 1 列，「分攤」欄和航班上面寫過舊名字的也要一起改，不然會對不到人；改完，那個人要在手機上重選一次「我是…」。加人或減人會動到記帳公式，請找管理試算表的人改。</p>
+      <h3>想換編輯密碼？</h3>
+      <p>請管理試算表的人改（在 Apps Script 的指令碼屬性）。換好之後，大家下次記帳時會要重新輸入，剛記的東西會留著，輸入新密碼就自動補存。</p>
       <h3>天氣怎麼沒顯示？</h3>
-      <p>天氣預報只有未來兩週，出發前兩週左右才會出現。</p>
+      <p>天氣預報只有未來兩週，出發前兩週左右才會出現。超過兩週了還是沒有，可能是那天的城市還沒加進網站設定，跟管理網站的人說一聲。</p>
       <h3>團裡有看不懂中文的朋友？</h3>
       <p>用手機瀏覽器的「翻譯這個網頁」（Chrome：右上角選單 →「翻譯」；Safari：網址列的 <b>大小</b> 或 <b>⋯</b> →「翻譯成…」）就可以看懂按鈕和說明，記帳、打勾、編輯都照常能用。給司機看的當地語言地址、店名，和日常用語的當地語言、拼音不會被翻譯，司機一樣看得懂。</p>
     </section>
 
     <section class="card" id="own">
       <h2><span class="ico" data-ico="snowman"></span>想幫自己的旅行也做一個？</h2>
+      <h3>先選一種：大部分的人用 JoTrip 就好</h3>
+      <p>JoTrip 是這個網站的通用版，旅途中用的功能幾乎一樣，免費、不用註冊。</p>
+      <table class="cmp">
+        <thead><tr><th></th><th>JoTrip</th><th>自己架一個</th></tr></thead>
+        <tbody>
+          <tr><td>建立</td><td>填表，約 30 秒</td><td>照下面做，約 15 分鐘</td></tr>
+          <tr><td>帳號</td><td>不用</td><td>Google 和 GitHub</td></tr>
+          <tr><td>去哪裡</td><td>哪個國家都可以，貨幣可以選</td><td>日本，日圓換台幣</td></tr>
+          <tr><td>改資料</td><td>住宿、交通、日期、成員都能在網頁上改</td><td>記帳和行程在網頁改，住宿、交通、日期、成員在試算表改</td></tr>
+          <tr><td>資料</td><td>放在 JoTrip，旅程結束 30 天後自動刪除，可以先下載備份</td><td>放在自己的 Google 試算表，想留多久都可以</td></tr>
+        </tbody>
+      </table>
+      <a class="go" href="https://george16886.github.io/jotrip/?new">🧳 用 JoTrip 建立旅行 →</a>
+      <p class="url">想先看看？<a href="https://george16886.github.io/jotrip/?demo">打開範例旅行</a></p>
+      <p class="tip">💡 想把資料留在自己的 Google 試算表，又不想架站，JoTrip 也可以：看 <a href="https://george16886.github.io/jotrip/help.html#own">JoTrip 的說明</a>。</p>
+
+      <h3>想自己架站、自己改程式，再照下面做</h3>
       <p>大約 15 分鐘，不用寫程式，只要有 <b>Google 帳號</b> 和 <b>GitHub 帳號</b>（免費），建議用電腦操作。</p>
 
       <h3>1. 複製網站</h3>
@@ -291,7 +319,7 @@
         <li>按 <span class="key">Commit changes</span> 存檔，等 1～2 分鐘</li>
         <li>網站就在 <code>https://你的帳號.github.io/travel-plan/</code> 🎉</li>
       </ol>
-      <p class="tip">🌏 不是去日本也能用，只是「給司機看」是日文，地址查詢也以日本為主；需要的話請懂程式的朋友改一下 <code>WebApi.gs</code> 和 <code>app.js</code>。更詳細的說明在 GitHub 的 README。</p>
+      <p class="tip">🌏 這一版是為日本寫的（日圓、日文、查日本的地址）。去其他國家的話，用上面的 JoTrip 比較快。更詳細的說明在 GitHub 的 README。</p>
     </section>
 
     <footer>祝大家玩得開心 ⛄❄️</footer>
