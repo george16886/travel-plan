@@ -473,7 +473,7 @@ function weatherFor(d) {
 
 /* 存檔佇列：ops 是還沒送的；retry 是上次網路斷掉、不確定有沒有存到的那一批（帶同一個 batch 代號重送，
  * 伺服器看到同一個代號就知道已經存過，不會重複新增）。還沒存到的都記在手機裡，關掉 App 再打開會補送。 */
-const queue = { ops: [], timer: null, busy: false, retry: null, inflight: null, gen: 0 };
+const queue = { ops: [], timer: null, busy: false, retry: null, inflight: null, gen: 0, hold: false }; // hold：密碼不對，等使用者輸入新的
 const PENDING_KEY = 'trip-pending';
 const queuePending = () => queue.ops.length > 0 || !!queue.retry;
 const newBatchId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -510,7 +510,8 @@ function queueOps(ops, { now = false, reload = false } = {}) {
 }
 
 async function flush() {
-  if (queue.busy || !queuePending()) return;
+  if (queue.busy || queue.hold || !queuePending()) return;
+  if (!localStorage.getItem(TOKEN_KEY)) return askNewToken('還沒輸入編輯密碼'); // 例如密碼不對、還沒補存就關掉網頁，下次打開
   queue.busy = true;
   // 上次沒確定存到的那批先單獨重送（同一個代號），新的修改下一次再送
   const batch = queue.retry || { id: newBatchId(), ops: queue.ops.splice(0) };
@@ -533,7 +534,8 @@ async function flush() {
         setEdit(false);
       }
       const err = new Error(j.error || '儲存失敗');
-      err.rejected = true; // 伺服器拒絕：重送也沒用
+      err.auth = j.auth === false; // 密碼不對（打錯，或有人換過）：修改留著，輸入對的密碼後補存
+      err.rejected = !err.auth; // 伺服器拒絕：重送也沒用
       throw err;
     }
     const conflicts = j.conflicts || [];
@@ -558,8 +560,12 @@ async function flush() {
     }
   } catch (e) {
     setSaveState('⚠ 儲存失敗');
-    toast('儲存失敗：' + e.message, 5000);
-    if (e.rejected) {
+    if (!e.auth) toast('儲存失敗：' + e.message, 5000);
+    if (e.auth) {
+      queue.retry = batch;
+      queue.reload = queue.reload || reload;
+      askNewToken(e.message);
+    } else if (e.rejected) {
       // 被拒絕的修改不重送，重新載入試算表，把畫面改回真正的內容
       load(true, true).catch(() => {});
     } else {
@@ -571,8 +577,25 @@ async function flush() {
     queue.busy = false;
     queue.inflight = null;
     persistQueue();
-    if (queuePending()) queue.timer = setTimeout(flush, 3000);
+    if (queuePending() && !queue.hold) queue.timer = setTimeout(flush, 3000);
   }
+}
+
+/** 密碼不對：請使用者重新輸入，剛才的修改留著補存（同一個代號，不會記兩次）；不輸入就問要不要放棄（照 JoTrip 477f2a8） */
+async function askNewToken(msg) {
+  queue.hold = true;
+  for (;;) {
+    const t = await askText('請重新輸入編輯密碼', { text: `${msg}。剛才的修改還留著，輸入對的密碼就會自動補存。`, type: 'password', placeholder: '編輯密碼', ok: '補存' });
+    if (t && t.trim()) { localStorage.setItem(TOKEN_KEY, t.trim()); break; }
+    if (t === null && await askOk('放棄剛才的修改？', { text: '剛才記的帳、改的內容不會存進去。\n手邊沒有密碼的話，可以先關掉網頁，修改會留在這支手機，下次打開再補存。', ok: '放棄', cancel: '回去輸入密碼', danger: true })) {
+      queue.retry = null; queue.ops = []; queue.reload = false;
+      persistQueue();
+      setSaveState('');
+      break;
+    }
+  }
+  queue.hold = false;
+  if (queuePending()) flush(); else load(true, true).catch(() => {});
 }
 
 function setSaveState(s) { document.getElementById('saveState').textContent = s; }
@@ -2725,6 +2748,8 @@ function addPrep() {
 
 /* 建議行李跟自己寫的清單比對：寫法不一樣但算有了的（「日文譯本」＝駕照日文譯本、出發前要辦的「換日圓」＝當地貨幣） */
 const PACK_ALIAS = { 當地貨幣: /日圓|日幣|現金/, 駕照日文譯本: /日文譯本/, 手機充電線: /充電線/, 腸胃藥: /胃藥/, '面紙／濕紙巾': /面紙|紙巾|衛生紙/ };
+// 兩樣都要帶的：只有其中一樣時，建議另外那樣（「機票／電子機票」這種則是有一樣就好）
+const PACK_BOTH = { 牙刷牙膏: ['牙刷', '牙膏'], '帽子／墨鏡': ['帽子', '墨鏡'], '毛帽／圍巾': ['毛帽', '圍巾'] };
 /** 依目的地和季節補上建議行李（清單在 packlist.js，跟 JoTrip 同一份）：只列清單裡還沒有的，勾選要補哪些 */
 async function suggestPack() {
   // 防止連按：送出後到畫面更新前再按，不會重複補
@@ -2738,28 +2763,37 @@ async function suggestPackRun() {
   try { mod = await import('./packlist.js'); } catch { return toast('建議清單載入失敗，請檢查網路'), false; }
   const { packList, packKey, seasonOf } = mod;
   const cc = tripCountry(), days = parsePlan().days, start = days[0]?.date ? isoDate(days[0].date) : '';
-  // 「隱形眼鏡／眼鏡」這種有一樣就算有
   const parts = (v) => [packKey(v), ...packKey(v).split(/[／/]/)].filter(Boolean);
-  const texts = sheet('物品').rows.flatMap((row) => (row || []).map((x) => packKey(x?.v))).filter(Boolean); // 分類名稱也算（有「保養品」這一類就不用再補保養品）
-  const have = new Set(texts.flatMap(parts));
-  const has = (v) => parts(v).some((p) => have.has(p)) || texts.some((t) => PACK_ALIAS[packKey(v)]?.test(t));
-  const picks = [];
-  for (const [cat, ...items] of packList({ cc, start, days: days.length })) {
-    for (let v of items) {
-      if (v === '牙刷牙膏' && (have.has('牙刷') || have.has('牙膏'))) v = have.has('牙刷') ? '牙膏' : '牙刷';
-      if (!has(v)) picks.push({ cat, v, on: true });
+  // 還沒有的建議物品（用目前的清單算；分類名稱也算，有「保養品」這一類就不用再補保養品）。k 是建議清單裡原本的名字
+  const missing = () => {
+    const texts = sheet('物品').rows.flatMap((row) => (row || []).map((x) => packKey(x?.v))).filter(Boolean);
+    const have = new Set(texts.flatMap(parts));
+    const out = [];
+    for (const [cat, ...items] of packList({ cc, start, days: days.length })) for (const v of items) {
+      const k = packKey(v), both = PACK_BOTH[k];
+      if (both) {
+        const need = have.has(k) ? [] : both.filter((x) => !have.has(x));
+        if (need.length) out.push({ cat, k, v: need.length === both.length ? v : need[0] });
+      } else if (!parts(v).some((p) => have.has(p)) && !texts.some((t) => PACK_ALIAS[k]?.test(t))) out.push({ cat, k, v });
     }
-  }
+    return out;
+  };
+  const picks = missing().map((p) => ({ ...p, on: true }));
   if (!picks.length) return toast('建議的東西都已經在清單裡了 👍'), false;
   const season = { cold: '冬天', hot: '夏天', mild: '春秋' }[seasonOf(cc, start)];
   const [country] = PREP[cc] || PREP._;
-  const body = h('div', { class: 'pack-picks' }, picks.map((p) => h('label', { class: 'check' },
-    h('input', { type: 'checkbox', checked: true, onchange: (e) => { p.on = e.target.checked; } }), p.v)));
+  const boxes = picks.map((p) => h('input', { type: 'checkbox', checked: true, onchange: (e) => { p.on = e.target.checked; sync(); } }));
+  const all = h('button', { type: 'button', class: 'link', onclick: () => { const on = !picks.every((p) => p.on); picks.forEach((p, i) => { p.on = boxes[i].checked = on; }); sync(); } });
+  const sync = () => { all.textContent = picks.every((p) => p.on) ? '全部取消' : '全選'; };
+  sync();
+  const body = h('div', null, all, h('div', { class: 'pack-picks' }, picks.map((p, i) => h('label', { class: 'check' }, boxes[i], p.v))));
   if (!(await askOk('補上建議的行李？', { text: `依${country || '目的地'}、${season}，清單裡還沒有這些。不用帶的取消勾選：`, body, ok: '補上' }))) return false;
-  const chosen = picks.filter((p) => p.on);
-  if (!chosen.length) return toast('沒有勾選，清單沒有改'), false;
+  const on = new Set(picks.filter((p) => p.on).map((p) => p.k));
+  if (!on.size) return toast('沒有勾選，清單沒有改'), false;
+  // 對話框開著的時候清單可能更新過：重新比對，別人剛加的不重複，位置也用最新的算
+  const chosen = missing().filter((p) => on.has(p.k));
+  if (!chosen.length) return toast('這些剛剛已經有人加上了'), false;
 
-  // 對話框開著的時候清單可能更新過，位置用最新的算
   const rows = sheet('物品').rows;
   const buyCol = (rows[0] || []).findIndex((x) => x?.v === '須採購');
   const ops = [];
