@@ -118,9 +118,18 @@ function parsePlan() {
   const groundLegs = [];
   if (rGround >= 0) {
     const stop = rStay > rGround ? rStay : rows.length;
+    const label = (r) => (rows[r]?.[0]?.v || '').trim();
     let from = rGround;
-    for (let r = rGround + 1; r < stop; r++) if ((rows[r]?.[0]?.v || '').trim() === 'Price (NT$)') { groundLegs.push({ from, price: r }); from = r + 1; }
-    if (!groundLegs.length) groundLegs.push({ from: rGround, price: -1 });
+    for (let r = rGround + 1; r < stop; r++) if (label(r) === 'Price (NT$)') { groundLegs.push({ from, to: r, price: r }); from = r + 1; }
+    if (!groundLegs.length) groundLegs.push({ from, to: Math.min(from + 3, stop), price: -1 });
+    else {
+      // 最後一段忘了寫 Price 那列：有填東西就照樣算一段，住宿前面的空白列不算（照 JoTrip 24085df）
+      let to = from;
+      while (to < stop && !label(to)) to++;
+      const filled = (r) => days.some((d) => (rows[r]?.[d.c]?.v || '').trim());
+      while (to > from && !filled(to - 1)) to--;
+      if (to > from) groundLegs.push({ from, to, price: -1 });
+    }
   }
   const rHotel = findRow(S, '酒店', rStay);
   const rAddr = findRow(S, '地址', rStay);
@@ -187,9 +196,9 @@ function parsePlan() {
   };
   days.forEach((d) => {
     d.region = rRegion >= 0 ? ref(S, rRegion, d.c) : null;
-    d.legs = groundLegs.map(({ from, price }) => {
+    d.legs = groundLegs.map(({ from, to, price }) => {
       const ground = [];
-      for (let r = from; r < (price >= 0 ? price : from + 3); r++) ground.push(spanRef(r, d.c));
+      for (let r = from; r < to; r++) ground.push(spanRef(r, d.c));
       return { ground, price: price >= 0 ? spanRef(price, d.c) : null };
     });
     // 全部段落合在一起（租車判斷、總覽、列印用）；還沒填的「起點」「終點」不算
