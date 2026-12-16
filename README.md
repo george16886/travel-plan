@@ -146,7 +146,7 @@
 - 寫成 `A → B` 才有路線按鈕；圖示和開車 / 大眾運輸是看文字裡的 JR、巴士、租車、計程車這些字。
 - 最後一段忘了寫 `Price (NT$)` 也會顯示，只是沒有費用。
 
-**住宿**：名稱、地址、價格等每一列都橫向合併，住幾晚就合併幾格。從上一站過來的時間可以自己填，或用 `=GOOGLEMAPS_DURATION(上一間地址, 這間地址, "driving")` 自動算（大眾運輸用 `"transit"`），網頁新增的住宿不會自動加這個公式；這個公式不在 `WebApi.gs` 裡，要另外加上 [labnol 的 Google Maps 公式](https://labnol.org/google-maps-formulas-for-sheets-200817)。
+**住宿**：名稱、地址、價格等每一列都橫向合併，住幾晚就合併幾格。從上一站過來的時間可以自己填，或用 `=GOOGLEMAPS_DURATION(上一間地址, 這間地址, "driving")` 自動算（大眾運輸用 `"transit"`）。在網頁新增有地址的住宿會自動加上（結尾多一個 `"auto"`，開車或大眾運輸跟著那天有沒有租車）；中間多了或少了一間，下一間的起點也會跟著改；這個公式不在 `WebApi.gs` 裡，要另外加上 [labnol 的 Google Maps 公式](https://labnol.org/google-maps-formulas-for-sheets-200817)。
 
 ## 從範本開始做自己的旅行網頁
 

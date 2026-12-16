@@ -72,6 +72,32 @@ for (const file of gsFiles) {
   check(j.sheets[S].rows[3][2].v === '租車' && spans(j, 3) === '2-3' && j.sheets[S].rows[6][0].v === '住宿', '新增一段交通：插在住宿前面，租車可以合併好幾天');
 }
 
+// 住宿的「從上一站約多久」公式：用跟真的試算表一樣的寫法
+{
+  const S = '行程表', x = (v) => (v ? { v } : null), F = (f) => ({ v: '1 hour', f });
+  const fake = require('./fake_sheet.js')(api, { sheets: { [S]: {
+    rows: [['', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30'].map(x), ['路上交通', 'JR', '', '租車 A → B'].map(x), [x('Price (NT$)')], [],
+      [x('住宿'), F('=GOOGLEMAPS_DURATION(A6, B8, "transit")'), null, F('=GOOGLEMAPS_DURATION(B8, D8, "driving")')],
+      ['機場', '甲', '', '乙'].map(x), [x('酒店')], ['地址', '甲地', '', '乙地'].map(x), [x('Price (NT$)')]],
+    merges: [[1, 3, 1, 4]] } } });
+  const go = (...ops) => { const j = fake.post({ ops: ops.map((o) => ({ sheet: S, ...o })) }); if (j.results.some((r) => !r.ok)) console.log(j.results); };
+  const stay = (col, more) => ({ op: 'setStay', col, nights: 1, r1: 5, r2: 9, label: '住宿', ...more });
+  const set = (row, col, v, old = '') => ({ op: 'set', row, col, v, old });
+  const f = (c) => fake.formula(S, 5, c).replace('GOOGLEMAPS_DURATION', '');
+  go(stay(6), set(6, 6, '丙'));
+  check(!f(6), '交通時間：沒有地址就先不加公式');
+  go(set(8, 6, '丙地'));
+  check(f(6) === '=(D8, F8, "transit", "auto")' && f(2) === '=(A6, B8, "transit")' && f(4) === '=(B8, D8, "driving")', '交通時間：補上地址就自動加，原本的公式不動');
+  go(stay(3), set(6, 3, '丁'), set(8, 3, '丁地'));
+  check(f(3) === '=(B8, C8, "transit", "auto")' && f(4) === '=(C8, D8, "driving")', '交通時間：中間插入一間，下一間改從它算');
+  go(stay(2, { del: true }), set(6, 2, '', '甲'), set(8, 2, '', '甲地'));
+  check(!f(2) && f(3) === '=(A6, C8, "transit", "auto")' && f(4) === '=(C8, D8, "driving")', '交通時間：刪掉第一間，下一間改從機場算');
+  go({ op: 'setStay', col: 4, nights: 3, r1: 2, r2: 2 });
+  check(f(6) === '=(D8, F8, "driving", "auto")', '交通時間：租車延長到那天，改成算開車');
+  go(set(2, 4, '', '租車 A → B'));
+  check(f(6) === '=(D8, F8, "transit", "auto")' && f(4) === '=(C8, D8, "driving")', '交通時間：租車刪掉，自動加的改回大眾運輸，自己寫的不動');
+}
+
 // 日常用語（phrases.js 是 ES 模組，用 import 載入）
 const { pathToFileURL } = require('url');
 import(pathToFileURL(path.join(ROOT, 'phrases.js')).href).then((m) => {

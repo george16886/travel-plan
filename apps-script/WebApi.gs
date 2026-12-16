@@ -114,6 +114,8 @@ function doPost(e) {
       if (r.conflict) conflicts.push({ i: i, current: r.current });
       results.push(Object.assign({ i: i }, r));
     });
+    // 交通時間只是附加的：公式沒更新成功，剛才的修改一樣算存好
+    try { travelFormulas_(ss.getSheetByName('行程表'), body.ops, results); } catch (err) { Logger.log('交通時間公式沒更新：' + err.message); }
     SpreadsheetApp.flush();
     if (batchKey) cache.put(batchKey, '1', 21600);
     var data = readAll_(body.sheets);
@@ -238,7 +240,7 @@ function planRowStyle_(sh, r, label) {
 }
 
 var TRAVEL_RE_ = /^=GOOGLEMAPS_DURATION\(/i; // 住宿那一列自動算交通時間的公式
-/** 行程表：r1～r2 列，從 col 起橫向合併 nights 欄；跟別段重疊就不動（照 JoTrip；不帶它的 travelFormulas_：那要 Travel.gs，會跟這裡的 Code.gs 撞名） */
+/** 行程表：r1～r2 列，從 col 起橫向合併 nights 欄；跟別段重疊就不動（照 JoTrip；交通時間的公式在 doPost 最後由 travelFormulas_ 更新） */
 function setStay_(sh, op) {
   if (sh.getName() !== '行程表') return { ok: false, error: '只有行程表可以合併' };
   var col = Number(op.col), n = Number(op.nights), r1 = Number(op.r1), r2 = Number(op.r2);
@@ -280,6 +282,58 @@ function setStay_(sh, op) {
   if (op.del) for (var i = 0; i < rows; i++) if (fx[i][col - 1]) sh.getRange(r1 + i, col).clearContent();
   return { ok: true };
 }
+
+/**
+ * 住宿那一列「從上一站約多久」的公式：整批改完後跑一次，只在住宿合併、住宿地址或租車有改時才做。
+ *  - 剛新增（或剛填地址）的住宿，那格還空著：加上公式，從上一間有地址的住宿算；第一間從 A 欄的機場（住宿名稱那一列）算
+ *  - 原本的公式：起點是別間的地址或機場、而且上一間換了，才改起點；自己打的起點和文字都不動
+ *  - 第 4 個參數 "auto" 是「這條是自動加的」記號（Code.gs 不會用到）：那天路上交通有租車就算開車，沒有算大眾運輸
+ * 用的是 Code.gs 的 GOOGLEMAPS_DURATION，沒有 Code.gs 就不加
+ */
+var CAR_RE_ = /租車|レンタカー|自駕|開車|rent.?a.?car|car rental/i; // 跟 app.js 的 isCar 一樣
+function travelFormulas_(sh, ops, results) {
+  if (!sh || typeof GOOGLEMAPS_DURATION !== 'function') return;
+  var fresh = {}, run = false;
+  (ops || []).slice(0, 200).forEach(function (op, i) {
+    if (op.sheet !== '行程表' || !(results[i] && results[i].ok)) return;
+    if (op.op === 'setStay') { run = true; if (op.label === '住宿' && !op.del) fresh[op.col] = true; return; }
+    var text = [op.v, op.old].concat(Object.keys(op.cols || {}).map(function (c) { return op.cols[c].v; })).join(' ');
+    if (CAR_RE_.test(text)) run = true;
+    if (op.op === 'set' && op.col > 1 && sh.getRange(op.row, 1).getDisplayValue().trim() === '地址') { run = true; fresh[op.col] = true; }
+  });
+  if (!run) return;
+
+  var A = sh.getRange(1, 1, sh.getLastRow(), 1).getDisplayValues().map(function (x) { return x[0].trim(); });
+  var rStay = A.indexOf('住宿') + 1, rGround = A.indexOf('路上交通') + 1;
+  var rAddr = rStay ? A.indexOf('地址', rStay) + 1 : 0;
+  if (!rAddr) return;
+  var width = sh.getLastColumn(), top = rGround && rGround < rStay ? rGround : rStay;
+  var area = sh.getRange(top, 1, rAddr - top + 1, width), vals = area.getDisplayValues();
+  var fx = sh.getRange(rStay, 1, 1, width).getFormulas()[0];
+  var at = function (r, c) { return vals[r - top][c - 1]; };
+  var cars = {};
+  area.getMergedRanges().forEach(function (m) {
+    if (m.getRow() < rStay && CAR_RE_.test(at(m.getRow(), m.getColumn()))) for (var c = m.getColumn(); c <= m.getLastColumn(); c++) cars[c] = true;
+  });
+  for (var r = top; r < rStay; r++) for (var k = 2; k <= width; k++) if (CAR_RE_.test(at(r, k))) cars[k] = true;
+
+  var airport = at(rStay + 1, 1) ? 'A' + (rStay + 1) : '', prev = airport;
+  for (var c = 2; c <= width; c++) {
+    if (!at(rAddr, c)) continue; // 沒有地址的住宿：自己算不出來，也不拿來當下一間的起點
+    var mode = cars[c] ? 'driving' : 'transit', here = columnLetter_(c) + rAddr;
+    var m = /^=GOOGLEMAPS_DURATION\(\s*([^,]+?)\s*,([\s\S]*)$/i.exec(fx[c - 1] || '');
+    var want = '';
+    if (m && prev) {
+      var from = m[1].replace(/\$/g, '').toUpperCase();
+      var ours = from === airport || new RegExp('^[A-Z]+' + rAddr + '$').test(from);
+      if (/"auto"\s*\)\s*$/i.test(m[2])) { if (ours) want = travelFormula_(prev, here, mode); }
+      else if (ours && from !== prev) want = '=GOOGLEMAPS_DURATION(' + prev + ', ' + m[2].trim();
+    } else if (prev && fresh[c] && !fx[c - 1] && !at(rStay, c)) want = travelFormula_(prev, here, mode);
+    if (want && want !== fx[c - 1]) sh.getRange(rStay, c).setFormula(want);
+    prev = here;
+  }
+}
+function travelFormula_(from, to, mode) { return '=GOOGLEMAPS_DURATION(' + from + ', ' + to + ', "' + mode + '", "auto")'; }
 
 /** 在 startRow ~ endRow-1 找第一個 checkCols 都空白的列；找不到就在 endRow 前插入一列（沒有 endRow 就用最後面） */
 function findTargetRow_(sh, startRow, endRow, checkCols) {

@@ -7,7 +7,7 @@ module.exports = function fakeSheet(code, data, props = { EDIT_TOKEN: 'test1234'
   const book = new Map();
   for (const [name, s] of Object.entries(data.sheets)) {
     book.set(name, {
-      rows: s.rows.map((r) => r.map((x) => x && { v: x.v, l: x.l, f: x.f ? '=GOOGLEMAPS_DURATION(B22, E22, "driving")' : '' })),
+      rows: s.rows.map((r) => r.map((x) => x && { v: x.v, l: x.l, f: typeof x.f === 'string' ? x.f : x.f ? '=GOOGLEMAPS_DURATION(B22, E22, "driving")' : '' })),
       merges: (s.merges || []).map((m) => [...m]),
     });
   }
@@ -32,6 +32,7 @@ module.exports = function fakeSheet(code, data, props = { EDIT_TOKEN: 'test1234'
         getValues: () => grid(show), getDisplayValues: () => grid(show), getFormulas: () => grid((x) => x?.f || ''), getRichTextValues: () => grid(rich),
         setValue: (v) => { put(r, c, { v: String(v).replace(/^'/, '') }); return R; },
         setRichTextValue: (t) => { put(r, c, { v: t.v, l: t.l }); return R; },
+        setFormula: (f) => { put(r, c, { v: 'Loading...', f }); return R; },
         clearContent: () => { for (let i = 0; i < nr; i++) for (let k = 0; k < nc; k++) if (at(r + i, c + k)) put(r + i, c + k, null); return R; },
         setFontWeight: () => R, setBackground: () => R,
         getMergedRanges: () => s.merges.filter((m) => overlap(m, r, c, nr, nc)).map((m) => range(m[0], m[1], m[2] - m[0] + 1, m[3] - m[1] + 1)),
@@ -68,9 +69,11 @@ module.exports = function fakeSheet(code, data, props = { EDIT_TOKEN: 'test1234'
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: { createTextOutput: (s) => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 1 } },
     Logger: { log() {} },
+    GOOGLEMAPS_DURATION() {}, // Code.gs 的公式，真的試算表才會算
   };
   vm.createContext(ctx); vm.runInContext(code, ctx);
   return {
+    formula: (name, r, c) => book.get(name).rows[r - 1]?.[c - 1]?.f || '',
     get: () => JSON.parse(ctx.doGet({ parameter: {} }).s),
     post: (body) => JSON.parse(ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify({ token: props.EDIT_TOKEN, ...body }) } }).s),
   };

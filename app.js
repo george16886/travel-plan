@@ -1888,6 +1888,7 @@ function carSpan(d) {
   return g ? (g.span || [g.c, g.c]) : null;
 }
 /* 住宿那一列的公式（GOOGLEMAPS_DURATION）算出的「2 hours 5 mins」換成「2 小時 5 分」；租車期間顯示 🚗 */
+// 剛加上的公式還在算時是「Loading…」，沒有數字就先不顯示
 const travelText = (v) => String(v).replace(/\s*days?\b/g, ' 天').replace(/\s*hours?\b/g, ' 小時').replace(/\s*mins?\b/g, ' 分').replace(/\s+/g, ' ').trim();
 /** 交通費一鍵記帳：打開記一筆，帶入日期、項目、台幣金額和「交通」分類 */
 const isoDate = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
@@ -2051,6 +2052,9 @@ function addStayButton(d, P) {
     const addr = (r.addr || '').trim();
     const isLink = /^https?:\/\//i.test(addr);
     toast('新增住宿中…');
+    // 只貼了地圖連結：順便查出地址填進去，才算得出從上一站過來要多久（查太久就先不填）
+    if (isMapLink(addr) && linkGeo()) await Promise.race([geocodeAll([addr]).catch(() => {}), new Promise((ok) => setTimeout(ok, 12000))]);
+    const found = isMapLink(addr) ? String(geoCache[addr]?.addr || '').replace(/^日本、\s*/, '') : '';
     await load(true, true).catch(() => {}); // 先拿最新的：列可能往下移，這晚也可能剛被別人填了
     const P2 = parsePlan();
     if (!P2.stayRows || P2.days.find((x) => x.c === d.c)?.stay) { render(); return toast('這晚剛被別人填了住宿'); }
@@ -2060,7 +2064,8 @@ function addStayButton(d, P) {
     const mapCell = isMapLink(addr) && P2.rHotel >= 0;
     const ops = [stayOp(P2, d.c, 1), put(R0 + 1, name, isLink && !mapCell ? addr : '')];
     if (mapCell) ops.push(put(P2.rHotel, name, addr));
-    else if (addr && !isLink && P2.rAddr >= 0) ops.push(put(P2.rAddr, addr));
+    const text = isLink ? found : addr;
+    if (text && P2.rAddr >= 0) ops.push(put(P2.rAddr, text));
     queueOps(ops, { now: true, reload: true });
   } }, '＋ 新增住宿（從今晚開始）');
 }
@@ -2226,7 +2231,7 @@ function renderDay(d, idx, P) {
         s.addr ? [h('dt', null, '地址'), h('dd', null, field(s.addr, { placeholder: '地址', empty: '—' }), h('span', { class: 'kv-btns' }, state.edit ? null : driverBtn(stayTarget(s)), mapBtn(s.addr.v, s.hotel?.l)))] : null,
         s.people ? [h('dt', null, '人數'), h('dd', null, field(s.people, { numeric: true, noLink: true, empty: '—' }))] : null,
         s.price ? [h('dt', null, '價格'), h('dd', null, field(s.price, { numeric: true, noLink: true, display: (v) => 'NT$ ' + fmtMoney(num(v)), empty: '—' }), stayExpenseBtn(s))] : null,
-        s.travel?.v && !isError(s.travel.v) && s.s === d.c ? [h('dt', null, '交通'), h('dd', null, `${carSpan(d) ? '🚗' : '🚆'} 從上一站約 ${travelText(s.travel.v)}`)] : null),
+        /\d/.test(s.travel?.v) && !isError(s.travel.v) && s.s === d.c ? [h('dt', null, '交通'), h('dd', null, `${carSpan(d) ? '🚗' : '🚆'} 從上一站約 ${travelText(s.travel.v)}`)] : null),
       stayNightsEditor(s, P),
     ) : h('p', { class: 'muted' }, state.edit ? (canShape() ? '這天還沒有住宿資料' : '這天還沒有住宿資料（請在試算表合併儲存格設定住宿天數）') : '這天沒有住宿資料'),
     !s ? addStayButton(d, P) : null);
