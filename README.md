@@ -23,6 +23,7 @@
 - [從範本開始做自己的旅行網頁](#從範本開始做自己的旅行網頁)
 - [開啟網頁編輯功能](#開啟網頁編輯功能)
 - [更新 Apps Script](#更新-apps-script)
+- [日常用語自動翻譯（選用）](#日常用語自動翻譯選用)
 - [運作方式和檔案](#運作方式和檔案)
 - [本機開發](#本機開發)
 - [隱私與安全](#隱私與安全)
@@ -56,7 +57,8 @@
 - **補上建議行李**：依目的地和季節列出清單裡還沒有的，自己勾要補哪些。
 
 **更多**
-- **備註 / 日常用語**：照試算表顯示，連結會變成可點的按鈕；日常用語可以一鍵帶入 11 句日文和拼音，點一句打開單字卡，大字給店員看，也能用手機內建的語音唸出來。自己加句子只要打中文，按「✨ 自動帶入」就用 AI 翻好日文、英文、拼音。
+- **備註**：照試算表顯示，連結會變成可點的按鈕。
+- **日常用語**：一鍵帶入 11 句日文和拼音；點一句打開單字卡，大字給店員看，左右滑換句子，也能用手機內建的語音唸出來。自己加句子只要打中文，按「✨ 自動帶入」就用 AI 翻好日文、英文、拼音，看過再新增。
 - **外觀**：經典、繪本風、像素風、素描風、手繪風、梵谷風，可以設整趟旅行的預設，也可以每支手機各自選。
 
 **隨處可用**
@@ -68,6 +70,7 @@
 **存檔和離線**
 - 網頁開著時每 3 分鐘抓一次試算表，別人改的會自動出現。
 - 沒網路時可以看上次載入的內容；這時的修改先留在手機裡，有網路再自動送出，不會重複記。
+- 新增表單打到一半遇到畫面更新，字會留著；還沒按「新增」就關掉網頁的話不會留。
 - 編輯密碼打錯或換過時，剛才的修改也會留著，輸入對的密碼就補存。
 - 兩個人改到同一格時，先存的算數，後存的人會看到提示和最新內容。
 
@@ -87,6 +90,7 @@
 | 新增住宿和交通段、住幾晚、租車幾天 | 在試算表改 | 網頁上就能改 |
 | 改日期、成員 | 在試算表改 | 網頁上就能改（以前建的試算表要先更新 `WebApi.gs`） |
 | 換編輯密碼 | 網頁上就能改；忘記時在 Apps Script 改 | 網頁上就能改（以前建的試算表要先更新 `WebApi.gs`）；忘記時，首頁建立的救不回來，用試算表的從試算表選單改 |
+| 日常用語「✨ 自動帶入」 | 翻成日文；自己架站的話要[另外設定](#日常用語自動翻譯選用) | 依目的地翻成當地語言，不用設定 |
 | 同一天或前後兩天有好幾班飛機 | 放不下 | 可以 |
 | 連不到後端時 | 先看 GitHub 上每 30 分鐘更新的快照 | 看這支手機上次載入的內容 |
 | 備份 | 試算表的版本記錄 | 都可以在網頁上下載備份；用試算表的還有版本記錄 |
@@ -182,7 +186,7 @@
 - `TITLE`：旅行名稱
 - `PLACES`：要去的城市和座標，例如 `東京: [35.68, 139.76]`。「區域」欄的文字出現這些關鍵字，才會顯示天氣和日出日落，也用來判斷季節場景。
 - `SCENE`（可不改）：預設 `'auto'` 依出發月份和地點自動選季節；想固定的話填 `'winter'`、`'spring'`、`'summer'` 或 `'autumn'`。
-- `PHRASE_API`（可不改）：日常用語「✨ 自動帶入」的翻譯服務。原本填的網址只收這個網站的請求，Fork 的網站請改成空的 `''`（就沒有這個按鈕），或用 [`worker/`](worker/) 在自己的 Cloudflare 架一個：改 `wrangler.toml` 的 `account_id`、`ORIGINS`（自己的網址）和 `database_id`（`npx wrangler d1 create travel-plan-api` 會給），在 `worker/` 執行 `npx wrangler d1 execute travel-plan-api --remote --file schema.sql` 和 `npx wrangler deploy`。
+- `PHRASE_API`：**先改成空的 `''`**。原本的網址只收這個網站的請求，Fork 的網站按了會失敗。想要「✨ 自動帶入」再看[日常用語自動翻譯](#日常用語自動翻譯選用)。
 
 約 1 分鐘後，網站就在 `https://你的帳號.github.io/repo名稱/`。
 
@@ -250,12 +254,29 @@ node tools/deploy.js          # 先跑 tools/test.js，再推 WebApi.gs、把網
 
 新增分類或移動標題列後，再執行一次即可。執行後到「執行記錄」確認出現「✅ 公式已更新」。
 
+## 日常用語自動翻譯（選用）
+
+「✨ 自動帶入」的翻譯放在 [`worker/`](worker/)，是一個小的 Cloudflare Worker，用 Workers AI 翻譯，再用一個 D1 資料庫記每天的次數。不設定也沒關係，`PHRASE_API` 留空就不會出現這個按鈕，日常用語照樣可以自己填。
+
+**在自己的 Cloudflare 架一個**（免費帳號就可以，指令都在 `worker/` 資料夾裡執行）：
+
+1. `npx wrangler login` 登入，再用 `npx wrangler whoami` 查 Account ID，填進 `wrangler.toml` 的 `account_id`。一個登入可能看得到好幾個帳號，要選對。
+2. 把 `ORIGINS` 改成自己的網站，只寫到網域，例如 `https://你的帳號.github.io`；有好幾個就用逗號隔開。
+3. `npx wrangler d1 create travel-plan-api`，把它給的 `database_id` 填進 `wrangler.toml`。
+4. `npx wrangler d1 execute travel-plan-api --remote --file schema.sql` 建立資料表。
+5. `npx wrangler deploy`，把最後出現的 `https://….workers.dev` 網址填進 `config.js` 的 `PHRASE_API`，commit 並 push。
+
+- 次數上限：同一個 IP 每天 60 句，全部加起來每天 300 句，台灣時間早上 8 點重新計算。要改的話，改 `worker/src/index.js` 的 `PER_IP_PER_DAY`、`PER_DAY`。Workers AI 的免費額度是整個 Cloudflare 帳號共用的。
+- 之後改了 `worker/` 裡的東西、或 `phrases.js` 的語言清單，要再執行一次 `npx wrangler deploy`；`git push` 不會更新它。
+
 ## 運作方式和檔案
 
 ```
 Google 試算表 ──(Apps Script WebApi.gs)──▶ 網頁即時讀寫
       │
       └──(每 30 分鐘匯出 xlsx)──▶ GitHub Actions ──▶ data/snapshot.json ──▶ GitHub Pages
+
+網頁「✨ 自動帶入」──▶ Cloudflare Worker（worker/）──▶ Workers AI ──▶ 填回表單，按「新增」才存進試算表
 ```
 
 網頁優先向 Apps Script 讀即時資料，連不到時才用快照。寫入一律經過 Apps Script，需要編輯密碼（`EDIT_TOKEN`）。
@@ -266,7 +287,7 @@ Google 試算表 ──(Apps Script WebApi.gs)──▶ 網頁即時讀寫
 | `icons.js` | 自己畫的可愛插圖（分頁列、標題、天氣、季節吉祥物） |
 | `share.js`、`print.js` | 分享圖；列印 / 存 PDF 的 A4 版面 |
 | `phrases.js` | 一鍵帶入的日常用語（各國語言和拼音） |
-| `worker/` | 日常用語「✨ 自動帶入」的翻譯服務（Cloudflare Worker，用 Workers AI）。同一個 IP 每天 60 句、全部每天 300 句。改了要在 `worker/` 執行 `npx wrangler deploy`，push 不會更新它 |
+| `worker/` | 日常用語「✨ 自動帶入」的[翻譯服務](#日常用語自動翻譯選用)（Cloudflare Worker）。要自己部署，push 不會更新它 |
 | `packlist.js` | 建議行李清單（依國家、季節、天數），跟 JoTrip 的 `worker/src/packlist.js` 同一份 |
 | `scene.js`、`scene.css` | 頁首的季節場景（網站和使用說明頁共用） |
 | `ehon.css`、`pixel.css`、`sketch.css`、`hand.css`、`gogh.css` | 繪本風、像素風、素描風、手繪風、梵谷風主題（經典是 `styles.css`）；`node tools/theme_art.js` 產生繪本風、素描風、手繪風、梵谷風頁首的圖 |
@@ -294,6 +315,8 @@ python -m http.server 8000   # 打開 http://localhost:8000
 
 網頁會連到 `config.js` 裡的 Apps Script，**輸入編輯密碼後存檔會寫進真的試算表**，試功能時要小心。
 
+「✨ 自動帶入」在本機只有 `http://localhost:8000` 能用（Worker 的 `ORIGINS` 有限制），會真的呼叫 AI、算進每天的次數。
+
 改完先跑檢查（語法、日常用語、建議行李、有沒有寫死金鑰）：
 
 ```bash
@@ -317,6 +340,6 @@ python scripts/build_snapshot.py sheet.xlsx data/snapshot.json "❄️2026冬遊
 - 這是公開的 repo 和網頁，知道網址的人都看得到行程、住宿地址、日期和記帳。**不要把護照號碼、訂位代號、電話、信用卡資料寫進試算表。**
 - 編輯需要密碼，10 分鐘內輸入錯 20 次會暫時鎖住。`EDIT_TOKEN` 只存在 Apps Script 的指令碼屬性和各自的手機裡，不在 repo 裡。密碼外流或有人手機遺失時，馬上在網頁的「更多」頁換掉，大家重新輸入即可，還沒存到的修改會留著等補存。
 - 透過網頁只能改那 7 個分頁和「設定」裡的外觀，不能刪檔案，也碰不到其他試算表。
-- 日常用語按「✨ 自動帶入」時，那句中文會送到 Cloudflare 的 AI 翻譯，伺服器不會記錄句子內容，但還是不要填姓名、電話、訂位代號。
+- 日常用語按「✨ 自動帶入」時，那句中文會送到 Cloudflare 的 AI 翻譯。伺服器不記句子內容，只記每天的次數和轉成代碼的 IP，之後有人再用時會清掉前幾天的。還是不要填姓名、電話、訂位代號。
 - 網頁只會打開 `http`、`https`、電話和郵件連結，試算表裡其他種類的連結會被擋掉。
 - 旅行結束後，可以把試算表改回不公開，或到 Settings → Pages 關掉網站。
