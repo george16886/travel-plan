@@ -3,3 +3,4 @@ _site/
 *.xlsx
 deploy.json
 .deploy/
+.wrangler/

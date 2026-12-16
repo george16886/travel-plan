@@ -3141,7 +3141,7 @@ async function suggestPhrasesRun() {
   return true;
 }
 
-/** 新增日常用語：只填中文按「✨ 自動帶入」，其他欄會翻好填上，看過再按新增（翻譯服務是 config.js 的 PHRASE_API，跟 JoTrip 共用） */
+/** 新增日常用語：只填中文按「✨ 自動帶入」，其他欄會翻好填上，看過再按新增（翻譯服務是 config.js 的 PHRASE_API，程式在 worker/） */
 function addPhraseForm() {
   const head = [0, 1, 2, 3].map((c) => val('日常用語', 0, c).trim());
   const english = head[0] === '英文'; // 講英文的國家：英文就是當地語言，第 2 欄空著

@@ -182,7 +182,7 @@
 - `TITLE`：旅行名稱
 - `PLACES`：要去的城市和座標，例如 `東京: [35.68, 139.76]`。「區域」欄的文字出現這些關鍵字，才會顯示天氣和日出日落，也用來判斷季節場景。
 - `SCENE`（可不改）：預設 `'auto'` 依出發月份和地點自動選季節；想固定的話填 `'winter'`、`'spring'`、`'summer'` 或 `'autumn'`。
-- `PHRASE_API`（可不改）：日常用語「✨ 自動帶入」的翻譯服務，用的是 JoTrip 的伺服器（Cloudflare Workers AI），不用密碼；同一個 IP 每天 60 句、整個服務每天 1,000 句，跟 JoTrip 共用。留空就沒有這個按鈕。
+- `PHRASE_API`（可不改）：日常用語「✨ 自動帶入」的翻譯服務。原本填的網址只收這個網站的請求，Fork 的網站請改成空的 `''`（就沒有這個按鈕），或用 [`worker/`](worker/) 在自己的 Cloudflare 架一個：改 `wrangler.toml` 的 `account_id`、`ORIGINS`（自己的網址）和 `database_id`（`npx wrangler d1 create travel-plan-api` 會給），在 `worker/` 執行 `npx wrangler d1 execute travel-plan-api --remote --file schema.sql` 和 `npx wrangler deploy`。
 
 約 1 分鐘後，網站就在 `https://你的帳號.github.io/repo名稱/`。
 
@@ -266,6 +266,7 @@ Google 試算表 ──(Apps Script WebApi.gs)──▶ 網頁即時讀寫
 | `icons.js` | 自己畫的可愛插圖（分頁列、標題、天氣、季節吉祥物） |
 | `share.js`、`print.js` | 分享圖；列印 / 存 PDF 的 A4 版面 |
 | `phrases.js` | 一鍵帶入的日常用語（各國語言和拼音） |
+| `worker/` | 日常用語「✨ 自動帶入」的翻譯服務（Cloudflare Worker，用 Workers AI）。同一個 IP 每天 60 句、全部每天 300 句。改了要在 `worker/` 執行 `npx wrangler deploy`，push 不會更新它 |
 | `packlist.js` | 建議行李清單（依國家、季節、天數），跟 JoTrip 的 `worker/src/packlist.js` 同一份 |
 | `scene.js`、`scene.css` | 頁首的季節場景（網站和使用說明頁共用） |
 | `ehon.css`、`pixel.css`、`sketch.css`、`hand.css`、`gogh.css` | 繪本風、像素風、素描風、手繪風、梵谷風主題（經典是 `styles.css`）；`node tools/theme_art.js` 產生繪本風、素描風、手繪風、梵谷風頁首的圖 |
@@ -282,7 +283,7 @@ Google 試算表 ──(Apps Script WebApi.gs)──▶ 網頁即時讀寫
 
 **和 JoTrip 共用的檔案**：改了其中一邊，要記得看另一邊要不要跟。
 - 內容一樣，可以直接複製：`icons.js`、`scene.css`、五個主題的 CSS、`tools/theme_art.js`、`packlist.js`（JoTrip 在 `worker/src/`）。
-- 只差幾行，複製後要改回來：`share.js`（底部徽章的名字）、`scene.js`（查座標、分頁圖示）；`print.js`、`phrases.js`（JoTrip 在 `worker/src/`）只差註解。
+- 只差幾行，複製後要改回來：`worker/src/translate.js`（import 路徑）、`share.js`（底部徽章的名字）、`scene.js`（查座標、分頁圖示）；`print.js`、`phrases.js`（JoTrip 在 `worker/src/`）只差註解。
 - 差很多，只能手動對照：`app.js`、`styles.css`、`help.html`、`apps-script/WebApi.gs`。
 
 ## 本機開發
@@ -316,6 +317,6 @@ python scripts/build_snapshot.py sheet.xlsx data/snapshot.json "❄️2026冬遊
 - 這是公開的 repo 和網頁，知道網址的人都看得到行程、住宿地址、日期和記帳。**不要把護照號碼、訂位代號、電話、信用卡資料寫進試算表。**
 - 編輯需要密碼，10 分鐘內輸入錯 20 次會暫時鎖住。`EDIT_TOKEN` 只存在 Apps Script 的指令碼屬性和各自的手機裡，不在 repo 裡。密碼外流或有人手機遺失時，馬上在網頁的「更多」頁換掉，大家重新輸入即可，還沒存到的修改會留著等補存。
 - 透過網頁只能改那 7 個分頁和「設定」裡的外觀，不能刪檔案，也碰不到其他試算表。
-- 日常用語按「✨ 自動帶入」時，那句中文會送到 JoTrip 的伺服器和 Cloudflare 的 AI 翻譯，不會記錄句子內容，但還是不要填姓名、電話、訂位代號。
+- 日常用語按「✨ 自動帶入」時，那句中文會送到 Cloudflare 的 AI 翻譯，伺服器不會記錄句子內容，但還是不要填姓名、電話、訂位代號。
 - 網頁只會打開 `http`、`https`、電話和郵件連結，試算表裡其他種類的連結會被擋掉。
 - 旅行結束後，可以把試算表改回不公開，或到 Settings → Pages 關掉網站。

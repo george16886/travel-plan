@@ -1,0 +1,21 @@
+name = "travel-plan-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+# George16886 的 Cloudflare 帳號（JoTrip 的 Worker 在 Tripkit16886，不要搞混）
+account_id = "928857372cfff33e2c9fee935ecc5154"
+
+[vars]
+ORIGINS = "https://george16886.github.io,http://localhost:8000"
+
+# 每天的翻譯次數
+[[d1_databases]]
+binding = "DB"
+database_name = "travel-plan-api"
+database_id = "b9cb73b5-315b-415f-97f0-430af6834859"
+
+# 日常用語的自動翻譯（src/translate.js）
+[ai]
+binding = "AI"
+
+[observability]
+enabled = true
