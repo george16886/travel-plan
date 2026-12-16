@@ -397,6 +397,30 @@ function mergeLinks(live, snap) {
   return live;
 }
 
+/** 新增、刪除住宿／交通／航班前先拿最新的試算表（還沒存完的先存完），列號才不會錯。
+ * 拿不到（沒網路、密碼要重打）回傳 false，畫面上的資料不動。不用 load()：它連不上時會改用比較舊的快照 */
+async function freshData() {
+  for (let i = 0; i < 2; i++) {
+    if (!queue.busy) await flush();
+    for (let t = 0; queue.busy && t < 150; t++) await new Promise((r) => setTimeout(r, 200));
+    if (queue.busy || queuePending()) return false;
+    const gen = queue.gen;
+    let data = null;
+    try {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+      data = await fetch(CFG.APPS_SCRIPT_URL, { cache: 'no-store', signal: ctl.signal }).then((r) => r.json()).finally(() => clearTimeout(timer));
+    } catch (e) { console.warn('Apps Script 讀取失敗', e); }
+    if (!data?.sheets) return false;
+    if (queue.gen !== gen || queue.busy || queuePending()) continue; // 讀取期間又改了東西：存完再讀一次
+    state.syncedAt = Date.now();
+    setData(mergeLinks(data, state.snapshot));
+    return true;
+  }
+  return false;
+}
+const RETRY_TEXT = '⚠️ 剛才連不上試算表，還沒新增。打好的字都在，連上網路後再按一次「新增」。';
+const offlineToast = () => { render(); toast('現在連不上試算表，還沒有改，請稍後再試', 4500); };
+
 function setData(data, { auto = false } = {}) {
   const changed = !state.data || JSON.stringify(state.data.sheets) !== JSON.stringify(data.sheets);
   state.data = data;
@@ -638,9 +662,10 @@ const linkTip = () => h('span', { class: 'link-tip' }, '📍 地圖要準：在 
 function uiDialog({ title, text, input = false, value = '', placeholder = '', type = 'text', multiline = false, readonly = false,
   ok = '確定', cancel = '取消', danger = false, body = null, fields = null } = {}) {
   return new Promise((resolve) => {
-    // fields：[{ name, label, placeholder, hint, tip }] → 回傳 { name: 值 }
+    // fields：[{ name, label, value, placeholder, hint, tip }] → 回傳 { name: 值 }
     const fieldEls = fields ? fields.map((f) => {
       const el = h('input', { class: 'in', type: 'text', placeholder: f.placeholder || '', autocomplete: 'off' });
+      el.value = f.value || '';
       return { f, el, wrap: h('label', { class: 'ui-field' }, h('span', null, f.label, f.hint ? h('small', null, f.hint) : null), el, f.tip ? linkTip() : null) };
     }) : null;
     const inp = !input ? null : multiline
@@ -1769,14 +1794,14 @@ function flightCells(f) {
   return [...f.dep, ...f.arr, ...[f.a, f.b].filter((c) => c > 0).map((c) => ref('行程表', f.who.r, c))].filter((x) => x.v);
 }
 async function delFlight(f) {
-  const same = (x) => JSON.stringify(flightCells(x).map((y) => [y.r, y.c, y.v]));
+  const same = (x) => JSON.stringify(flightCells(x).map((y) => [y.c, y.v])); // 比內容、不比列號：別人加了列會往下移，但還是同一班
   if (!flightCells(f).length) { state.flightDraft = null; return render(); } // 剛按新增、還沒填
   const no = [f.dep[0]?.v, f.arr[0]?.v].map((v) => (v || '').trim()).filter(Boolean).join(' ');
   if (!(await askOk(`刪除${no ? `「${no}」這班` : '這班'}航班？`, { ok: '刪除', danger: true }))) return;
   if (!ensureToken()) return;
   const before = same(f);
   toast('刪除航班中…');
-  await load(true, true).catch(() => {}); // 先拿最新的：別人可能剛好改過，或列往下移
+  if (!(await freshData())) return offlineToast();
   const now = parsePlan().flights.find((x) => x.a === f.a);
   if (!now || same(now) !== before) { render(); return toast('這班航班剛被別人改過，請再試一次'); }
   state.flightDraft = null;
@@ -1994,7 +2019,7 @@ const canEditStays = (P) => canShape() && state.edit && P.stayRows;
 const stayOp = (P, col, nights) => ({ op: 'setStay', sheet: '行程表', col: col + 1, nights, r1: P.stayRows[0] + 1, r2: P.stayRows[1] + 1, label: '住宿' });
 /** 改之前先拿最新的：別人可能剛加了一段交通或航班，列會往下移；這段住宿變了就請使用者再試一次 */
 async function freshStay(s) {
-  await load(true, true).catch(() => {});
+  if (!(await freshData())) { offlineToast(); return null; }
   const P = parsePlan(), now = P.stays.find((x) => x.s === s.s);
   if (now && now.e === s.e && now.name.v === s.name.v && P.stayRows) return [P, now];
   render(); toast('這段住宿剛被別人改過，請再試一次');
@@ -2042,11 +2067,11 @@ function stayNightsEditor(s, P) {
 /** 這晚還沒有住宿：新增一段，從今晚開始住 1 晚（之後可以改晚數） */
 function addStayButton(d, P) {
   if (!canEditStays(P)) return null;
-  return h('button', { class: 'btn add-day', onclick: async () => {
+  const add = async (was = {}) => {
     if (!ensureToken()) return;
-    const r = await uiDialog({ title: '新增住宿（從今晚開始）', ok: '新增', fields: [
-      { name: 'name', label: '住宿名稱', placeholder: '例如：札幌站前飯店' },
-      { name: 'addr', label: '地址或 Google 地圖連結', hint: '選填，地圖和給司機看會比較準', placeholder: '貼上地址或 maps.app.goo.gl/…', tip: true }] });
+    const r = await uiDialog({ title: '新增住宿（從今晚開始）', ok: '新增', text: was.name ? RETRY_TEXT : '', fields: [
+      { name: 'name', label: '住宿名稱', value: was.name, placeholder: '例如：札幌站前飯店' },
+      { name: 'addr', label: '地址或 Google 地圖連結', value: was.addr, hint: '選填，地圖和給司機看會比較準', placeholder: '貼上地址或 maps.app.goo.gl/…', tip: true }] });
     const name = (r?.name || '').trim();
     if (!name) return;
     const addr = (r.addr || '').trim();
@@ -2055,7 +2080,7 @@ function addStayButton(d, P) {
     // 只貼了地圖連結：順便查出地址填進去，才算得出從上一站過來要多久（查太久就先不填）
     if (isMapLink(addr) && linkGeo()) await Promise.race([geocodeAll([addr]).catch(() => {}), new Promise((ok) => setTimeout(ok, 12000))]);
     const found = isMapLink(addr) ? String(geoCache[addr]?.addr || '').replace(/^日本、\s*/, '') : '';
-    await load(true, true).catch(() => {}); // 先拿最新的：列可能往下移，這晚也可能剛被別人填了
+    if (!(await freshData())) { offlineToast(); return add(r); } // 打好的字留著，等一下再按一次就好
     const P2 = parsePlan();
     if (!P2.stayRows || P2.days.find((x) => x.c === d.c)?.stay) { render(); return toast('這晚剛被別人填了住宿'); }
     const R0 = P2.stayRows[0];
@@ -2067,7 +2092,8 @@ function addStayButton(d, P) {
     const text = isLink ? found : addr;
     if (text && P2.rAddr >= 0) ops.push(put(P2.rAddr, text));
     queueOps(ops, { now: true, reload: true });
-  } }, '＋ 新增住宿（從今晚開始）');
+  };
+  return h('button', { class: 'btn add-day', onclick: () => add() }, '＋ 新增住宿（從今晚開始）');
 }
 
 /* ---------- 路上交通：一天加第二段、第三段（照 JoTrip） ---------- */
@@ -2095,27 +2121,29 @@ function addLegOps(P, d, { name, note, price }) {
 
 function addLegButton(d, P) {
   if (!canEditLegs(P)) return null;
-  return h('button', { class: 'btn add-day', onclick: async () => {
+  const add = async (was = {}) => {
     if (!ensureToken()) return;
-    const r = await uiDialog({ title: `新增一段交通（${md(d.date)}）`, ok: '新增', fields: [
-      { name: 'name', label: '怎麼去', placeholder: '例如：租車 札幌 → 小樽', hint: '寫「起點 → 終點」就能一鍵查路線' },
-      { name: 'note', label: '補充', hint: '選填', placeholder: '例如：取車 10:00・預約編號 ABC123' },
-      { name: 'price', label: '交通費（台幣）', hint: '選填', placeholder: '例如：3200' }] });
+    const r = await uiDialog({ title: `新增一段交通（${md(d.date)}）`, ok: '新增', text: was.name ? RETRY_TEXT : '', fields: [
+      { name: 'name', label: '怎麼去', value: was.name, placeholder: '例如：租車 札幌 → 小樽', hint: '寫「起點 → 終點」就能一鍵查路線' },
+      { name: 'note', label: '補充', value: was.note, hint: '選填', placeholder: '例如：取車 10:00・預約編號 ABC123' },
+      { name: 'price', label: '交通費（台幣）', value: was.price, hint: '選填', placeholder: '例如：3200' }] });
     if (!r) return;
     const v = { name: r.name.trim(), note: r.note.trim(), price: r.price.trim() };
     if (!v.name) return toast('請填怎麼去');
     if (v.price && !num(v.price)) return toast('交通費請填數字');
     toast('新增交通中…');
-    await load(true, true).catch(() => {}); // 先拿最新的：別人可能剛好也加了一段
+    if (!(await freshData())) { offlineToast(); return add(r); }
     const P2 = parsePlan(), d2 = P2.days.find((x) => x.c === d.c);
     if (d2) queueOps(addLegOps(P2, d2, v), { now: true, reload: true });
-  } }, '＋ 新增一段交通');
+  };
+  return h('button', { class: 'btn add-day', onclick: () => add() }, '＋ 新增一段交通');
 }
 
 /* 租車用幾天：把那格橫向合併（跟試算表版合併「租車」一樣），每天都看得到，最後一天是還車 */
 const isRental = (t) => /租車|レンタカー|自駕|rent.?a.?car|car rental/i.test(t || '');
 // 合併一列的 n 欄；n = 1 是取消合併（後端跟「住幾晚」是同一個操作）
-const mergeOp = (r, c, n) => ({ op: 'setStay', sheet: '行程表', col: c + 1, nights: n, r1: r + 1, r2: r + 1 });
+// old：那格現在的文字，後端對不上就不動（送出時才斷線、之後補送，列可能已經移動）
+const mergeOp = (r, c, n, old) => ({ op: 'setStay', sheet: '行程表', col: c + 1, nights: n, r1: r + 1, r2: r + 1, old });
 
 /** 交通費要不要跟著合併：這一段只有租車（別的格子都空著，或只是取車資訊），或原本就跟租車合併同樣幾天 */
 function carPriceOps(g, n, P) {
@@ -2127,7 +2155,7 @@ function carPriceOps(g, n, P) {
   const linked = p.span && g.span && p.span[0] === g.span[0] && p.span[1] === g.span[1];
   const onlyCar = !p.span && range.every((d) => d.legs[li].ground.every((x) => !x.v || (x.r === g.r && x.c === g.c) || (d === d0 && !transportIcon(x.v))));
   const free = range.every((d) => { const x = d.legs[li].price; return x.c === p.c || (!x.v && !x.span); });
-  return (linked || onlyCar) && free ? [mergeOp(p.r, p.c, n)] : [];
+  return (linked || onlyCar) && free ? [mergeOp(p.r, p.c, n, p.v)] : [];
 }
 
 function carDaysOps(g, n, P) {
@@ -2135,13 +2163,13 @@ function carDaysOps(g, n, P) {
   const own = g.span ? g.span[1] - g.span[0] + 1 : 1;
   let taken = false;
   for (let c = g.c + own; c < g.c + n; c++) if (cell('行程表', g.r, c)?.v) taken = true;
-  if (!taken) return [...price, mergeOp(g.r, g.c, n)];
+  if (!taken) return [...price, mergeOp(g.r, g.c, n, g.v)];
   // 後面幾天同一列已經寫了別的交通：在下面插入一列，租車移過去再合併
   return [...price,
     { op: 'insert', sheet: '行程表', startRow: g.r + 2, endRow: g.r + 2, cols: { [g.c + 1]: { v: g.v, ...(g.l ? { l: g.l } : {}) } } },
+    ...(g.span ? [mergeOp(g.r, g.c, 1, g.v)] : []),
     { op: 'set', sheet: '行程表', row: g.r + 1, col: g.c + 1, v: '', old: g.v },
-    ...(g.span ? [mergeOp(g.r, g.c, 1)] : []),
-    mergeOp(g.r + 1, g.c, n),
+    mergeOp(g.r + 1, g.c, n, g.v),
   ];
 }
 
@@ -2160,11 +2188,12 @@ function carDaysEditor(g, P) {
     if (!ensureToken()) { sel.value = String(n); return; }
     const days = +sel.value;
     toast(`改成用 ${days} 天…`);
-    await load(true, true).catch(() => {}); // 先拿最新的：別人可能剛好加了一段，列會往下移
-    const P2 = parsePlan();
-    const now = P2.days.flatMap((d) => d.ground).find((x) => x.r === g.r && x.c === g.c);
-    if ((now?.v || '') !== g.v) { render(); return toast('這格剛被別人改過，請再選一次'); }
-    queueOps(carDaysOps(now || g, days, P2), { now: true, reload: true });
+    if (!(await freshData())) return offlineToast();
+    const P2 = parsePlan(); // 別人可能剛好加了列：同一天找內容一樣的那格
+    const cand = (P2.days.find((x) => x.c === g.c)?.ground || []).filter((x) => x.c === g.c && x.v === g.v);
+    const now = cand.find((x) => x.r === g.r) || (cand.length === 1 ? cand[0] : null);
+    if (!now) { render(); return toast('這格剛被別人改過，請再選一次'); }
+    queueOps(carDaysOps(now, days, P2), { now: true, reload: true });
   });
   return h('span', { class: 'car-days' }, `從 ${dateOf(g.c) ? md(dateOf(g.c)) : '這天'} 用`, sel);
 }
@@ -2172,27 +2201,31 @@ function carDaysEditor(g, P) {
 /** 清掉這天的這一段（列留著，別天可能有用；空的段落不會顯示，第一段留著給人填） */
 function delLegButton(leg, i, d, P) {
   if (!canEditLegs(P) || legEmpty(leg)) return null;
-  // 橫跨好幾天的（租車）：別天同一段裡的補充（還車時間、預約編號）也一起刪；別天自己的交通（看得出是巴士、JR…）留著
-  const cellsOf = (l, days) => {
-    const own = [...l.ground, l.price].filter((g) => g?.v || g?.span);
-    const s = l.ground.find((g) => g.v && g.span)?.span;
-    const notes = s ? days.filter((x) => x.c !== d.c && x.c >= s[0] && x.c <= s[1]).flatMap((x) => x.legs[i].ground).filter((g) => g.v && !g.span && !transportIcon(g.v)) : [];
-    return [...own, ...notes];
+  const own = (l) => [...l.ground, l.price].filter((g) => g?.v || g?.span);
+  // 租車橫跨好幾天：別天同一段裡的說明（還車時間、預約編號）也一起刪；別天自己的交通（看得出是巴士、JR…）留著
+  const notes = (days, k) => {
+    const s = days.find((x) => x.c === d.c)?.legs[k]?.ground.find((g) => g.span && isRental(g.v))?.span;
+    if (!s) return [];
+    return days.filter((x) => x.c !== d.c && x.c >= s[0] && x.c <= s[1]).flatMap((x) => x.legs[k].ground)
+      .filter((g) => g.v && !g.span && (/取車|還車|預約/.test(g.v) || !transportIcon(g.v)));
   };
-  const sig = (l, days) => JSON.stringify(cellsOf(l, days).map((g) => [g.r, g.c, g.v, g.span]));
-  const span = leg.ground.some((g) => g.span && g.v);
+  // 比內容、不比列號：別人加了列會往下移，但還是同一段
+  const sig = (days, k) => JSON.stringify([own(days.find((x) => x.c === d.c).legs[k]), notes(days, k)].map((a) => a.map((g) => [g.c, g.v, g.span])));
   return h('button', { class: 'link danger del-leg', onclick: async () => {
-    if (!(await askOk(`刪除「${groundItem(leg)}」這段交通？`, { ok: '刪除', danger: true, text: span ? '這段橫跨好幾天，會整段刪掉，取車、還車這些說明也會一起刪。' : '' }))) return;
+    const before = sig(P.days, i), spans = own(leg).some((g) => g.span && g.v), more = notes(P.days, i).filter((g) => !isBlankEnd(g.v));
+    const text = [spans ? '這段橫跨好幾天，會整段刪掉。' : '',
+      more.length ? '這些說明也會一起刪：\n' + more.map((g) => `・${md(P.days.find((x) => x.c === g.c).date)} ${g.v}`).join('\n') : ''].filter(Boolean).join('\n');
+    if (!(await askOk(`刪除「${groundItem(leg)}」這段交通？`, { ok: '刪除', danger: true, text }))) return;
     if (!ensureToken()) return;
-    const before = sig(leg, P.days);
     toast('刪除交通中…');
-    await load(true, true).catch(() => {}); // 先拿最新的：別人可能剛加了一段，列會往下移
-    const { days } = parsePlan(), now = days.find((x) => x.c === d.c)?.legs[i];
-    if (!now || sig(now, days) !== before) { render(); return toast('這段交通剛被別人改過，請再試一次'); }
-    const cells = cellsOf(now, days);
-    queueOps([...cells.filter((g) => g.v).map((g) => ({ op: 'set', sheet: g.sheet, row: g.r + 1, col: g.c + 1, v: '', old: g.v })),
-      // 合併也一起拿掉，不然別天填這一列會跑到這天
-      ...cells.filter((g) => g.span).map((g) => mergeOp(g.r, g.span[0], 1))], { now: true, reload: true });
+    if (!(await freshData())) return offlineToast();
+    const { days, groundLegs } = parsePlan(), same = groundLegs.map((_, k) => k).filter((k) => days.some((x) => x.c === d.c) && sig(days, k) === before);
+    const k = same.includes(i) ? i : same[0]; // 別人在前面加了一段的話，順序會往後
+    if (k === undefined) { render(); return toast('這段交通剛被別人改過，請再試一次'); }
+    const cells = own(days.find((x) => x.c === d.c).legs[k]);
+    // 先取消合併（不然別天填這一列會跑到這天），再清掉文字
+    queueOps([...cells.filter((g) => g.span).map((g) => mergeOp(g.r, g.c, 1, g.v)),
+      ...[...cells, ...notes(days, k)].filter((g) => g.v).map((g) => ({ op: 'set', sheet: g.sheet, row: g.r + 1, col: g.c + 1, v: '', old: g.v }))], { now: true, reload: true });
   } }, '刪除這段交通');
 }
 

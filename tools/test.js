@@ -67,6 +67,7 @@ for (const file of gsFiles) {
   check(j.results.every((r) => r.ok) && spans(j, 5) === '3-5' && j.sheets[S].rows[4][1].f, '改住幾晚：縮短、延長都對，交通時間公式留著');
   j = go(stay(4, 1, { del: true }), { op: 'set', row: 6, col: 4, v: '', old: '乙' }, { op: 'set', row: 7, col: 4, v: '', old: '20' });
   check(spans(j, 4) === '' && j.sheets[S].rows[4].length === 2 && j.sheets[S].rows[5][1].v === '甲' && j.sheets[S].rows[5].length === 2, '刪除住宿：合併、公式、文字都清掉，別段不受影響');
+  check(go({ op: 'setStay', col: 2, nights: 2, r1: 2, r2: 2, old: '租車' }).conflicts.length === 1 && spans(fake.get(), 1) === '', '合併交通：那格的文字對不上就不動');
   j = go({ op: 'insert', startRow: 4, endRow: 4, cols: { 1: { v: 'Price (NT$)' } } }, { op: 'insert', startRow: 4, endRow: 4, cols: { 3: { v: '租車' } } },
     { op: 'setStay', col: 3, nights: 2, r1: 4, r2: 4 });
   check(j.sheets[S].rows[3][2].v === '租車' && spans(j, 3) === '2-3' && j.sheets[S].rows[6][0].v === '住宿', '新增一段交通：插在住宿前面，租車可以合併好幾天');
