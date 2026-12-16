@@ -392,6 +392,17 @@ async function load(force, quiet, auto) {
   }
 }
 
+/* 拿掉連結的時間：比這更早的快照還有舊連結，mergeLinks 不拿來補（只記在這支手機）；之後在試算表重新貼上，新的快照照樣會補 */
+const UNLINK_KEY = 'trip-unlinked';
+const unlinked = new Map((() => { try { return JSON.parse(localStorage.getItem(UNLINK_KEY)) || []; } catch { return []; } })());
+function markUnlinked(sheetName, v, off) {
+  const k = sheetName + '|' + v;
+  if (!off && !unlinked.has(k)) return;
+  unlinked.delete(k);
+  if (off) unlinked.set(k, Date.now());
+  try { localStorage.setItem(UNLINK_KEY, JSON.stringify([...unlinked].slice(-200))); } catch {}
+}
+
 /** Apps Script 讀不到「智慧型方塊」（例如 Google 地圖連結）裡的網址，從快照的同一格補回來 */
 function mergeLinks(live, snap) {
   if (!snap?.sheets) return live;
@@ -401,8 +412,10 @@ function mergeLinks(live, snap) {
     const srows = snap.sheets[name]?.rows || [];
     sh.rows.forEach((row, r) => (row || []).forEach((x, c) => {
       if (!x || x.l) return;
+      const off = unlinked.get(name + '|' + x.v);
+      if (off && !(Date.parse(snap.updated) > off)) return;
       const sx = srows[r]?.[c];
-      const l = sx?.v === x.v && sx.l ? sx.l : byText.get(x.v);
+      const l = sx?.v === x.v && sx.l ? sx.l : off ? '' : byText.get(x.v);
       if (l) x.l = l;
     }));
   }
@@ -648,6 +661,8 @@ function saveCell(rf, v, l) {
   const full = v ? pre + v : '';
   const op = { op: 'set', sheet: rf.sheet, row: rf.r + 1, col: rf.c + 1, v: full, old: pre + rf.v };
   if (link && v) op.l = link;
+  else if (rf.l && v) op.clearLink = true; // 拿掉連結：要講清楚，不然試算表可能留著原本的（照 JoTrip 5352afc）
+  if (v) markUnlinked(rf.sheet, full, !link && (!!rf.l || unlinked.has(rf.sheet + '|' + pre + rf.v)));
   setLocal(rf.sheet, rf.r, rf.c, full, link || undefined);
   rf.v = v; rf.l = link;
   queueOps([op]);
