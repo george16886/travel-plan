@@ -1,6 +1,7 @@
 // 部署前的檢查（tools/deploy.js 會先跑這支）：node tools/test.js
 //  - apps-script/ 的 .gs 和網站的 .js 都能被解析（語法正確）
 //  - WebApi.gs 有 doGet / doPost，網站才讀寫得到
+//  - 換密碼、住宿和交通的合併：用假的服務跑（tools/fake_sheet.js），不會連到真的試算表
 //  - Apps Script 程式裡沒有寫死金鑰（金鑰、密碼放「指令碼屬性」）
 const fs = require('fs');
 const path = require('path');
@@ -45,6 +46,30 @@ for (const file of gsFiles) {
   check(!go('old-pass-1', 'short').ok && !go('old-pass-1').ok && !go('old-pass-1', 'x'.repeat(41)).ok && !wrote, '換密碼：新密碼太短、沒填、太長，不會改');
   check(go('old-pass-1', ' new-pass-2 ').changed && props.EDIT_TOKEN === 'new-pass-2', '換密碼：改成新密碼');
   check(go('old-pass-1', 'new-pass-3').auth === false && ctx.password_('old-pass-1', 'new-pass-3').auth === false && props.EDIT_TOKEN === 'new-pass-2', '換密碼：舊密碼失效，同時換也不會互相蓋掉');
+}
+
+// 住宿、交通的合併（setStay）和插入列：用假的試算表跑 WebApi.gs
+{
+  const S = '行程表', x = (v) => (v ? { v } : null), row = (...v) => v.map(x);
+  const fake = require('./fake_sheet.js')(api, { sheets: { [S]: {
+    rows: [row('', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30'),
+      row('路上交通', 'JR'), row('Price (NT$)', '100'), [],
+      [x('住宿'), { v: '1 hour', f: 1 }, null, { v: '2 hours', f: 1 }], row('', '甲', '', '乙'), row('Price (NT$)', '10', '', '20')],
+    merges: [4, 5, 6].flatMap((r) => [[r, 1, r, 2], [r, 3, r, 4]]) } } });
+  const go = (...ops) => fake.post({ ops: ops.map((o) => ({ sheet: S, ...o })) });
+  const stay = (col, nights, more) => ({ op: 'setStay', col, nights, r1: 5, r2: 7, label: '住宿', ...more });
+  const spans = (j, r) => j.sheets[S].merges.filter((m) => m[0] === r).map((m) => m[1] + '-' + m[3]).sort().join();
+  check(fake.get().kit === 4, 'WebApi.gs 告訴網頁可以改住宿和交通（kit 4）');
+  let j = go(stay(2, 3));
+  check(!j.results[0].ok && spans(j, 5) === '1-2,3-4', '改住幾晚：跟下一段住宿重疊就不動');
+  check(!go(stay(2, 1, { r1: 4, r2: 6 })).results[0].ok, '改住幾晚：列已經移動過就不動');
+  j = go(stay(2, 1), stay(4, 3));
+  check(j.results.every((r) => r.ok) && spans(j, 5) === '3-5' && j.sheets[S].rows[4][1].f, '改住幾晚：縮短、延長都對，交通時間公式留著');
+  j = go(stay(4, 1, { del: true }), { op: 'set', row: 6, col: 4, v: '', old: '乙' }, { op: 'set', row: 7, col: 4, v: '', old: '20' });
+  check(spans(j, 4) === '' && j.sheets[S].rows[4].length === 2 && j.sheets[S].rows[5][1].v === '甲' && j.sheets[S].rows[5].length === 2, '刪除住宿：合併、公式、文字都清掉，別段不受影響');
+  j = go({ op: 'insert', startRow: 4, endRow: 4, cols: { 1: { v: 'Price (NT$)' } } }, { op: 'insert', startRow: 4, endRow: 4, cols: { 3: { v: '租車' } } },
+    { op: 'setStay', col: 3, nights: 2, r1: 4, r2: 4 });
+  check(j.sheets[S].rows[3][2].v === '租車' && spans(j, 3) === '2-3' && j.sheets[S].rows[6][0].v === '住宿', '新增一段交通：插在住宿前面，租車可以合併好幾天');
 }
 
 // 日常用語（phrases.js 是 ES 模組，用 import 載入）
