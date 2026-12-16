@@ -684,7 +684,8 @@ h2 > .ico { width: 1.5em; height: 1.5em; vertical-align: -0.38em; }
 .ui-dialog { position: fixed; inset: 0; z-index: 60; background: rgba(15, 30, 50, 0.45); display: flex; align-items: center; justify-content: center;
   padding: 20px; animation: ui-fade 0.15s ease-out; }
 .ui-dialog-box { background: #fff; border-radius: 18px; padding: 18px 18px 14px; width: min(400px, 100%); box-shadow: 0 12px 40px rgba(10, 30, 55, 0.3);
-  display: flex; flex-direction: column; gap: 10px; animation: ui-pop 0.18s ease-out; }
+  display: flex; flex-direction: column; gap: 10px; animation: ui-pop 0.18s ease-out;
+  max-height: 100%; overflow-y: auto; } /* 欄位多、螢幕小或鍵盤打開時可以捲動 */
 .ui-dialog-box h3 { margin: 0; font-size: 1.05rem; color: var(--navy); }
 .ui-dialog-box p { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
 .ui-dialog-box .in { width: 100%; font-size: 1rem; padding: 9px 10px; }

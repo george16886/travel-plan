@@ -217,7 +217,7 @@ function parsePlan() {
       if (x) d.items.push(ref(S, r, d.c));
     }
   });
-  return { days, flights, stays, rPlan, flightRows, groundLegs, rHotel, rAddr, stayRows: rStay >= 0 ? [rStay, rStayPrice >= 0 ? rStayPrice : rStay + 5] : null };
+  return { days, flights, stays, rPlan, flightRows, groundLegs, rHotel, rAddr, rPeople, rStayPrice, stayRows: rStay >= 0 ? [rStay, rStayPrice >= 0 ? rStayPrice : rStay + 5] : null };
 }
 
 /* ---------- 解析：吃 / 景點 ---------- */
@@ -662,9 +662,9 @@ const linkTip = () => h('span', { class: 'link-tip' }, '📍 地圖要準：在 
 function uiDialog({ title, text, input = false, value = '', placeholder = '', type = 'text', multiline = false, readonly = false,
   ok = '確定', cancel = '取消', danger = false, body = null, fields = null } = {}) {
   return new Promise((resolve) => {
-    // fields：[{ name, label, value, placeholder, hint, tip, options }] → 回傳 { name: 值 }
+    // fields：[{ name, label, value, placeholder, hint, tip, options, mode }] → 回傳 { name: 值 }
     const fieldEls = fields ? fields.map((f) => {
-      const el = f.options ? h('select', { class: 'in' }, f.options.map((o) => h('option', { value: o.value }, o.label))) : h('input', { class: 'in', type: 'text', placeholder: f.placeholder || '', autocomplete: 'off' });
+      const el = f.options ? h('select', { class: 'in' }, f.options.map((o) => h('option', { value: o.value }, o.label))) : h('input', { class: 'in', type: 'text', inputmode: f.mode || null, placeholder: f.placeholder || '', autocomplete: 'off' });
       el.value = f.value || (f.options ? f.options[0].value : '');
       return { f, el, wrap: h('label', { class: 'ui-field' }, h('span', null, f.label, f.hint ? h('small', null, f.hint) : null), el, f.tip ? linkTip() : null) };
     }) : null;
@@ -2090,32 +2090,38 @@ function stayNightsEditor(s, P) {
 /** 這晚還沒有住宿：新增一段，從今晚開始住幾晚。沒開編輯模式也看得到（回程日除外） */
 function addStayButton(d, P) {
   if (!canShape() || !P.stayRows || (!state.edit && d === P.days.at(-1))) return null;
-  const add = async (was = {}) => {
+  const add = async (was = {}, msg = '') => {
     if (!ensureToken(() => add(was))) return;
-    const r = await uiDialog({ title: '新增住宿（從今晚開始）', ok: '新增', text: was.name ? RETRY_TEXT : '', fields: [
+    // 人數先填那晚還在的人（有人先回家就不算），可以改
+    const people = was.people ?? String(partsFor(d.c, true)?.length || parseMoney().names.length || '');
+    const r = await uiDialog({ title: '新增住宿（從今晚開始）', ok: '新增', text: msg, fields: [
       { name: 'name', label: '住宿名稱', value: was.name, placeholder: '例如：札幌站前飯店' },
+      { name: 'book', label: '訂房網址', value: was.book, hint: '選填', placeholder: '貼上 Airbnb、Booking、Agoda…的連結' },
       { name: 'nights', label: '住幾晚', value: was.nights, options: nightOptions(d.c, freeNights(d.c, P), P) },
-      { name: 'addr', label: '地址或 Google 地圖連結', value: was.addr, hint: '選填，地圖和給司機看會比較準', placeholder: '貼上地址或 maps.app.goo.gl/…', tip: true }] });
-    const name = (r?.name || '').trim();
-    if (!name) return;
-    const addr = (r.addr || '').trim();
-    const isLink = /^https?:\/\//i.test(addr);
+      { name: 'addr', label: '地址或 Google 地圖連結', value: was.addr, hint: '選填，地圖和給司機看會比較準', placeholder: '貼上地址或 maps.app.goo.gl/…', tip: true },
+      { name: 'hotel', label: '簡稱', value: was.hotel, hint: '選填，行程和地圖上顯示的短名', placeholder: '例如：札幌飯店' },
+      { name: 'people', label: '人數', value: people, hint: '選填', mode: 'numeric' },
+      { name: 'price', label: '總價（台幣）', value: was.price, hint: '選填，填了就能一鍵記帳', placeholder: '例如：15000', mode: 'decimal' }] });
+    if (!r) return;
+    const v = Object.fromEntries(Object.entries(r).map(([k, x]) => [k, x.trim()]));
+    const { name, addr } = v, isUrl = (x) => /^https?:\/\//i.test(x);
+    if (!name) return add(v, '⚠️ 請填住宿名稱');
+    if (v.book && !isUrl(v.book)) return add(v, '⚠️ 訂房網址要是 https:// 開頭的連結');
+    if (v.price && !num(v.price)) return add(v, '⚠️ 總價請填數字');
+    if (v.people && !num(v.people)) return add(v, '⚠️ 人數請填數字');
     toast('新增住宿中…');
     // 只貼了地圖連結：順便查出地址填進去，才算得出從上一站過來要多久（查太久就先不填）
     if (isMapLink(addr) && linkGeo()) await Promise.race([geocodeAll([addr]).catch(() => {}), new Promise((ok) => setTimeout(ok, 12000))]);
     const found = isMapLink(addr) ? String(geoCache[addr]?.addr || '').replace(/^日本、\s*/, '') : '';
-    if (!(await freshData())) { offlineToast(); return add(r); } // 打好的字留著，等一下再按一次就好
+    if (!(await freshData())) { offlineToast(); return add(v, RETRY_TEXT); } // 打好的字留著，等一下再按一次就好
     const P2 = parsePlan();
     if (!P2.stayRows || P2.days.find((x) => x.c === d.c)?.stay) { render(); return toast('這晚剛被別人填了住宿'); }
-    const R0 = P2.stayRows[0];
-    const put = (r, v, l) => ({ op: 'set', sheet: '行程表', row: r + 1, col: d.c + 1, v, old: cell('行程表', r, d.c)?.v || '', ...(l ? { l } : {}) });
-    // Google 地圖連結掛在「酒店」（簡稱）那格，跟其他住宿一樣；其他網址（訂房、Airbnb）掛在名稱上
-    const mapCell = isMapLink(addr) && P2.rHotel >= 0;
-    const ops = [stayOp(P2, d.c, Math.min(+r.nights || 1, freeNights(d.c, P2))), put(R0 + 1, name, isLink && !mapCell ? addr : '')];
-    if (mapCell) ops.push(put(P2.rHotel, name, addr));
-    const text = isLink ? found : addr;
-    if (text && P2.rAddr >= 0) ops.push(put(P2.rAddr, text));
-    queueOps(ops, { now: true, reload: true });
+    // 跟其他住宿一樣：訂房網址掛在名稱上、Google 地圖連結掛在「酒店」（簡稱）那格。地址欄貼了別的網址，就當成訂房網址
+    const map = isMapLink(addr) ? addr : '', book = v.book || (!map && isUrl(addr) ? addr : '');
+    const put = (r, t, l) => (r >= 0 && t ? [{ op: 'set', sheet: '行程表', row: r + 1, col: d.c + 1, v: t, old: cell('行程表', r, d.c)?.v || '', ...(l ? { l } : {}) }] : []);
+    queueOps([stayOp(P2, d.c, Math.min(+v.nights || 1, freeNights(d.c, P2))), ...put(P2.stayRows[0] + 1, name, book),
+      ...put(P2.rHotel, v.hotel || (map ? name : ''), map), ...put(P2.rAddr, isUrl(addr) ? found : addr),
+      ...put(P2.rPeople, v.people ? String(num(v.people)) : ''), ...put(P2.rStayPrice, v.price ? String(num(v.price)) : '')], { now: true, reload: true });
   };
   return h('button', { class: 'btn add-day', onclick: () => add() }, '＋ 新增住宿（從今晚開始）');
 }
