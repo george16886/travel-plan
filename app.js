@@ -66,6 +66,9 @@ const plainNum = (s) => {
   const m = /^[^\d.-]*(\d[\d,]*(?:\.\d+)?)[^\d萬万千百kK]*$/.exec(String(s || '').replace(/\s/g, ''));
   return m ? String(num(m[1])) : null;
 };
+/** 填了字、但不是一個數字（1.5萬、2-3）；退款可以填負數 */
+const badNum = (s) => !!String(s || '').trim() && plainNum(String(s).replace(/^([^\d.-]*)-(?=\s*\d)/, '$1')) == null;
+const NUM_HINT = '請填一個數字，例如 15000';
 function parseDate(s) {
   const m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(s || '');
   return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
@@ -1218,7 +1221,10 @@ function field(rf, opts = {}) {
     input.addEventListener('input', grow);
     requestAnimationFrame(grow);
   }
-  input.addEventListener('change', () => saveCell(rf, input.value));
+  input.addEventListener('change', () => {
+    if (opts.numeric && badNum(input.value)) { toast(`「${input.value.trim()}」沒有存，${NUM_HINT}`, 4500); input.value = rf.v; return; }
+    saveCell(rf, input.value);
+  });
   const linkBtn = h('button', {
     class: 'link-btn' + (rf.l ? ' on' : ''), type: 'button', title: rf.l ? '連結：' + rf.l : '加上連結',
     onclick: () => askText('連結網址', { text: '可以貼 Google 地圖連結；留空表示移除連結', value: rf.l || '', type: 'url', placeholder: 'https://…' }).then((l) => {
@@ -1370,16 +1376,24 @@ function airportQuery(text) {
   return m ? `${m[1]} Airport` : `${text} 空港`;
 }
 
-/** 導航用的地點：查詢字串是 Google 地圖連結的話，換成查到的座標（連結不能放進導航網址） */
-function navPt(q) {
+/** 導航用的地點：連結不能放進導航網址，換成查到的座標；查不到就用連結裡的地名，再不行用地點名稱（照 JoTrip） */
+function navPt(q, name) {
   if (!isMapLink(q)) return q;
   const g = geoCache[q];
-  return g ? `${g.lat},${g.lng}` : q;
+  if (g) return `${g.lat},${g.lng}`;
+  try {
+    const u = new URL(q);
+    const s = u.searchParams.get('query') || u.searchParams.get('q') || u.searchParams.get('destination');
+    if (s) return s;
+    const m = /\/maps\/(?:place|search)\/([^/@]+)/.exec(u.pathname);
+    if (m) return decodeURIComponent(m[1]).replace(/\+/g, ' ');
+  } catch {}
+  return name || q;
 }
 
 function directionsUrl(stops) {
   const todo = stops.items.filter((x) => !x.done);
-  const pts = [stops.start, ...todo, stops.end || stops.start].filter(Boolean).map((x) => navPt(x.q));
+  const pts = [stops.start, ...todo, stops.end || stops.start].filter(Boolean).map((x) => navPt(x.q, x.name));
   if (pts.length < 2) return pts.length ? mapUrl(pts[0]) : null;
   const u = new URL('https://www.google.com/maps/dir/');
   u.searchParams.set('api', '1');
@@ -2528,7 +2542,7 @@ async function updatePlacesMap(shown, P, missing, sel) {
     const pop = h('div', { class: 'pop' }, h('b', null, x.name), x.sub ? h('div', { class: 'muted' }, x.sub) : null,
       h('div', { class: 'pop-links' },
         h('a', { href: x.link || mapUrl(x.q), target: '_blank', rel: 'noopener' }, 'Google 地圖'),
-        h('a', { href: 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(navPt(x.q)), target: '_blank', rel: 'noopener' }, '導航')));
+        h('a', { href: 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(navPt(x.q, x.name)), target: '_blank', rel: 'noopener' }, '導航')));
     const m = L.marker(ll, { icon, zIndexOffset: x.kind === 'hotel' ? -100 : 0 }).addTo(PM.layer).bindPopup(pop);
     if (x.key) { PM.markers.set(x.key, m); focus.push(ll); }
     every.push(ll);
@@ -2893,7 +2907,7 @@ function addExpenseForm(M, secs) {
     amt.placeholder = cur.value === 'JPY' ? '金額 ¥' : '金額 NT$';
     const each = parts.length ? twd() / parts.length : 0;
     preview.replaceChildren(
-      num(amt.value) ? h('b', null, (cur.value === 'JPY' ? `≈ NT$ ${fmtMoney(twd())}・` : '') + `${parts.length} 人分，每人 NT$ ${fmtMoney(each)}`) : '',
+      badNum(amt.value) ? h('span', null, '⚠️ 金額' + NUM_HINT) : num(amt.value) ? h('b', null, (cur.value === 'JPY' ? `≈ NT$ ${fmtMoney(twd())}・` : '') + `${parts.length} 人分，每人 NT$ ${fmtMoney(each)}`) : '',
       cur.value === 'JPY' ? rateLine() : '');
   };
   amt.addEventListener('input', upd);
@@ -2906,6 +2920,7 @@ function addExpenseForm(M, secs) {
     h('button', { type: 'button', class: 'link', 'aria-label': '不要附上連結', onclick: () => { D.link = ''; linkBox.replaceChildren(); } }, '✕')) : null);
   const linkBox = h('div', null, linkNote());
   const submit = () => {
+    if (badNum(amt.value)) { amt.focus(); return toast('金額' + NUM_HINT, 4000); }
     if (!item.value.trim() || !num(amt.value)) return toast('請填項目和金額');
     if (cur.value === 'JPY' && !fx.rate) return toast('還沒有匯率，請按「改匯率」手動輸入');
     if (!ensureToken()) return;

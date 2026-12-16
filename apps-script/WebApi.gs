@@ -106,11 +106,12 @@ function doPost(e) {
     var results = [];
     var conflicts = [];
     (Array.isArray(body.ops) ? body.ops.slice(0, 200) : []).forEach(function (op, i) {
-      if (op.op === 'setting') { results.push(Object.assign({ i: i }, setting_(ss, op))); return; }
-      var sh = ss.getSheetByName(op.sheet);
-      if (!sh) { results.push({ i: i, ok: false, error: '找不到分頁 ' + op.sheet }); return; }
-      if (SHEETS.indexOf(op.sheet) < 0) { results.push({ i: i, ok: false, error: '不允許修改這個分頁' }); return; }
-      var r = applyOp_(sh, op);
+      // 一個寫不進去（例如那格有限制輸入內容）只回報那一個：整批出錯的話，網頁會整批重送，前面存好的就變兩筆（照 JoTrip 1cc8b94）
+      var r;
+      try {
+        r = oneOp_(ss, op);
+        SpreadsheetApp.flush(); // 試算表的錯誤有時到這時候才出現
+      } catch (err) { r = { ok: false, error: '有一項沒存到：' + err.message }; }
       if (r.conflict) conflicts.push({ i: i, current: r.current });
       results.push(Object.assign({ i: i }, r));
     });
@@ -126,6 +127,14 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function oneOp_(ss, op) {
+  if (op.op === 'setting') return setting_(ss, op);
+  var sh = ss.getSheetByName(op.sheet);
+  if (!sh) return { ok: false, error: '找不到分頁 ' + op.sheet };
+  if (SHEETS.indexOf(op.sheet) < 0) return { ok: false, error: '不允許修改這個分頁' };
+  return applyOp_(sh, op);
 }
 
 /** 換編輯密碼 {token: 舊密碼, action:'password', password: 新密碼} → {ok, changed}。舊密碼在 doPost 核對過了（照 JoTrip；網址是公開的，新密碼至少 8 個字） */

@@ -73,6 +73,15 @@ for (const file of gsFiles) {
   check(j.sheets[S].rows[3][2].v === '租車' && spans(j, 3) === '2-3' && j.sheets[S].rows[6][0].v === '住宿', '新增一段交通：插在住宿前面，租車可以合併好幾天');
 }
 
+// 一批修改裡有一項丟錯：只回報那一項，其他照存；同一批重送不會再寫一次
+{
+  const fake = require('./fake_sheet.js')(api, { sheets: { 備註: { rows: [[{ v: '標題' }]], merges: [] } } });
+  const send = () => fake.post({ batch: 'b1', ops: [{ op: 'append', sheet: '備註', col: 1, startRow: 1, v: '甲' }, { op: 'set', sheet: '備註', row: 0, col: 1, v: 'x' }, { op: 'append', sheet: '備註', col: 1, startRow: 1, v: '乙' }] });
+  const j = send(), again = send();
+  check(j.ok && j.results.map((r) => r.ok).join() === 'true,false,true', '存檔：一項丟錯只回報那一項，前後都照存');
+  check(again.dup && again.sheets['備註'].rows.map((r) => r[0]?.v).join() === '標題,甲,乙', '存檔：同一批重送不會變兩筆');
+}
+
 // 住宿的「從上一站約多久」公式：用跟真的試算表一樣的寫法
 {
   const S = '行程表', x = (v) => (v ? { v } : null), F = (f) => ({ v: '1 hour', f });
