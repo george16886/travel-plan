@@ -13,6 +13,10 @@ window.TRIP_CONFIG = {
   // 留空時網頁只讀 GitHub Actions 產生的快照，而且不能編輯。
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbzR_Vmap4LntX0Ve2hKkiKxRHS-5qLRR98UjOj5fG_Vq-QPw6_Tzg4DJ4CnrTuv4sNifw/exec',
 
+  // 日常用語「✨ 自動帶入」的翻譯服務（JoTrip 的 Cloudflare Worker，不用密碼，次數上限跟 JoTrip 共用）。
+  // 留空就沒有這個按鈕，日常用語自己填
+  PHRASE_API: 'https://tripkit-api.tripkit.workers.dev/api/phrase',
+
   // 網頁開著時每隔幾分鐘自動抓一次試算表（編輯中不會抓）
   REFRESH_MINUTES: 3,
 
