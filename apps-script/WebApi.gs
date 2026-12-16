@@ -32,7 +32,7 @@ function doGet(e) {
     try { qs = JSON.parse(p.geocode); } catch (err) { return json_({ geo: {} }); }
     return json_({ geo: geocode_(Array.isArray(qs) ? qs : []) });
   }
-  var out = readAll_();
+  var out = readAll_(p.sheets ? String(p.sheets).split(',') : null); // ?sheets=記帳,設定：只讀這幾個分頁，比較快（jotrip-mcp 用的）
   out.kit = 3; // 2：地理編碼看得懂 Google 地圖連結（網頁看到這個才會用連結查座標）；3：有「設定」分頁（整趟旅行的主題）
   out.pw = 1; // 可以在網頁上換編輯密碼（password_）。kit 的數字跟 JoTrip 共用，JoTrip 的 5、6 這裡沒有，所以另外用一個欄位
   return json_(out);
@@ -99,7 +99,7 @@ function doPost(e) {
     // 同一批修改重送（上次網路斷掉、其實已經存到）：不再寫一次
     var batchKey = typeof body.batch === 'string' && body.batch.length <= 40 ? 'batch:' + body.batch : '';
     if (batchKey && cache.get(batchKey)) {
-      var same = readAll_();
+      var same = readAll_(body.sheets);
       same.ok = true; same.results = []; same.conflicts = []; same.dup = true;
       return json_(same);
     }
@@ -116,7 +116,7 @@ function doPost(e) {
     });
     SpreadsheetApp.flush();
     if (batchKey) cache.put(batchKey, '1', 21600);
-    var data = readAll_();
+    var data = readAll_(body.sheets);
     data.ok = true;
     data.results = results;
     data.conflicts = conflicts;
@@ -275,11 +275,13 @@ function setting_(ss, op) {
   return { ok: true };
 }
 
-function readAll_() {
+/** only：只讀這些分頁（陣列）；沒給就全部讀 */
+function readAll_(only) {
   var ss = SpreadsheetApp.getActive();
   var tz = ss.getSpreadsheetTimeZone();
   var out = { title: ss.getName(), updated: new Date().toISOString(), source: 'live', sheets: {} };
   SHEETS.concat(EXTRA_SHEETS).forEach(function (name) {
+    if (Array.isArray(only) && only.length && only.indexOf(name) < 0) return;
     var sh = ss.getSheetByName(name);
     if (!sh) return;
     var nr = sh.getLastRow(), nc = sh.getLastColumn();
