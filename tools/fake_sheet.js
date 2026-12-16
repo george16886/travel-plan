@@ -28,7 +28,7 @@ module.exports = function fakeSheet(code, data, props = { EDIT_TOKEN: 'test1234'
       const R = {
         getRow: () => r + 1, getColumn: () => c + 1, getLastRow: () => r + nr, getLastColumn: () => c + nc, getNumRows: () => nr,
         getSheet: () => api,
-        getValue: () => show(at(r, c)), getDisplayValue: () => show(at(r, c)), getFormula: () => at(r, c)?.f || '', getRichTextValue: () => rich(at(r, c)),
+        getValue: () => show(at(r, c)), getDisplayValue: () => show(at(r, c)), getFormula: () => at(r, c)?.f || '', getNumberFormat: () => 'General', getRichTextValue: () => rich(at(r, c)),
         getValues: () => grid(show), getDisplayValues: () => grid(show), getFormulas: () => grid((x) => x?.f || ''), getRichTextValues: () => grid(rich),
         setValue: (v) => { put(r, c, { v: String(v).replace(/^'/, '') }); return R; },
         setRichTextValue: (t) => { put(r, c, { v: t.v, l: t.l }); return R; },

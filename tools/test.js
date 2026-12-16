@@ -40,6 +40,11 @@ for (const file of gsFiles) {
     ContentService: { createTextOutput: (s) => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 1 } },
   };
   vm.createContext(ctx); vm.runInContext(api, ctx);
+  // 7-11、1/2 這種字要照原文存，不能變成日期；一般數字、日期照舊
+  const text = ['7-11', '1/2', '50%', '10:30', '0912345678', '12345678901234567', '=1+1', 'TRUE', '1月2日', '$100', '7－11'];
+  const raw = ['100', '-500', '12.5', '15,000', '2027-01-14', '晚餐', '✅ 散步', 'https://a.com/1', ''];
+  const bad = [...text.filter((v) => !ctx.asText_(v)), ...raw.filter((v) => ctx.asText_(v))];
+  check(!bad.length, `寫入 7-11、1/2 這種字時不會變成日期${bad.length ? `（不對的：${bad.join('、')}）` : ''}`);
   const post = (b) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);
   const go = (token, password) => post({ token, action: 'password', password });
   check(go('wrong', 'new-pass-2').auth === false && !wrote, '換密碼：舊密碼不對，不會改');

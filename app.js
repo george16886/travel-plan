@@ -66,8 +66,12 @@ const plainNum = (s) => {
   const m = /^[^\d.-]*(\d[\d,]*(?:\.\d+)?)[^\d萬万千百kK]*$/.exec(String(s || '').replace(/\s/g, ''));
   return m ? String(num(m[1])) : null;
 };
-/** 填了字、但不是一個數字（1.5萬、2-3）；退款可以填負數 */
-const badNum = (s) => !!String(s || '').trim() && plainNum(String(s).replace(/^([^\d.-]*)-(?=\s*\d)/, '$1')) == null;
+/** 同上，但可以是負數（退款），空白回 ''；不是一個數字回 null（照 JoTrip） */
+const numText = (s) => {
+  const t = String(s || '').replace(/\s/g, '');
+  const neg = /^[^\d.-]*-(?=\d)/.test(t), n = t && plainNum(neg ? t.replace('-', '') : t);
+  return n && neg && n !== '0' ? '-' + n : n;
+};
 const NUM_HINT = '請填一個數字，例如 15000';
 function parseDate(s) {
   const m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(s || '');
@@ -1222,7 +1226,11 @@ function field(rf, opts = {}) {
     requestAnimationFrame(grow);
   }
   input.addEventListener('change', () => {
-    if (opts.numeric && badNum(input.value)) { toast(`「${input.value.trim()}」沒有存，${NUM_HINT}`, 4500); input.value = rf.v; return; }
+    if (opts.numeric) {
+      const n = numText(input.value);
+      if (n === null) { toast(`「${input.value.trim()}」沒有存，${NUM_HINT}`, 4500); input.value = rf.v; return; }
+      input.value = n; // NT$ 15000 → 15000：試算表的公式才加得起來
+    }
     saveCell(rf, input.value);
   });
   const linkBtn = h('button', {
@@ -1277,7 +1285,7 @@ function rateLine() {
       askText('1 日圓 = 多少台幣？', { text: '例如信用卡帳單上的匯率；留空改回即時匯率', value: fx.rate ? fmtRate(fx.rate) : '', placeholder: '例如 0.21' }).then((v) => {
       if (v === null) return;
       if (!v.trim()) { fx.custom = false; saveFx(); loadFx(true); return; }
-      const r = num(v);
+      const r = num(numText(v));
       if (!(r > 0 && r < 10)) return toast('匯率格式不對');
       Object.assign(fx, { rate: r, custom: true }); saveFx(); render(); });
     } }, '改匯率'),
@@ -1287,7 +1295,7 @@ function rateLine() {
 function converterCard() {
   const jpy = h('input', { class: 'in big', placeholder: '¥ 日圓', inputmode: 'decimal' });
   const out = h('b', { class: 'conv-out' }, 'NT$ 0');
-  const upd = () => { out.textContent = 'NT$ ' + fmtMoney(num(jpy.value) * fx.rate); };
+  const upd = () => { out.textContent = numText(jpy.value) === null ? '⚠️ ' + NUM_HINT : 'NT$ ' + fmtMoney(num(jpy.value) * fx.rate); };
   jpy.addEventListener('input', upd);
   return h('section', { class: 'card converter' }, h('h2', null, ico('coin'), '日圓換算'),
     h('div', { class: 'conv-row' }, jpy, h('span', { class: 'muted' }, '≈'), out), rateLine());
@@ -2907,7 +2915,7 @@ function addExpenseForm(M, secs) {
     amt.placeholder = cur.value === 'JPY' ? '金額 ¥' : '金額 NT$';
     const each = parts.length ? twd() / parts.length : 0;
     preview.replaceChildren(
-      badNum(amt.value) ? h('span', null, '⚠️ 金額' + NUM_HINT) : num(amt.value) ? h('b', null, (cur.value === 'JPY' ? `≈ NT$ ${fmtMoney(twd())}・` : '') + `${parts.length} 人分，每人 NT$ ${fmtMoney(each)}`) : '',
+      numText(amt.value) === null ? h('span', null, '⚠️ 金額' + NUM_HINT) : num(amt.value) ? h('b', null, (cur.value === 'JPY' ? `≈ NT$ ${fmtMoney(twd())}・` : '') + `${parts.length} 人分，每人 NT$ ${fmtMoney(each)}`) : '',
       cur.value === 'JPY' ? rateLine() : '');
   };
   amt.addEventListener('input', upd);
@@ -2920,7 +2928,7 @@ function addExpenseForm(M, secs) {
     h('button', { type: 'button', class: 'link', 'aria-label': '不要附上連結', onclick: () => { D.link = ''; linkBox.replaceChildren(); } }, '✕')) : null);
   const linkBox = h('div', null, linkNote());
   const submit = () => {
-    if (badNum(amt.value)) { amt.focus(); return toast('金額' + NUM_HINT, 4000); }
+    if (numText(amt.value) === null) { amt.focus(); return toast('金額' + NUM_HINT, 4000); }
     if (!item.value.trim() || !num(amt.value)) return toast('請填項目和金額');
     if (cur.value === 'JPY' && !fx.rate) return toast('還沒有匯率，請按「改匯率」手動輸入');
     if (!ensureToken()) return;
