@@ -2939,11 +2939,12 @@ function renderNotes() {
       notes.length ? h('ul', { class: 'notes' }, notes.map(noteRow)) : emptyHint('沒有備註'),
       state.edit ? addItemForm((v, l) => queueOps([{ op: 'append', sheet: S, col: 1, startRow: 1, v: l && !v ? l : v, l }], { now: true, reload: true }), '新增備註') : null)),
     sortCard('notes', 'phrases', h('section', { class: 'card' }, h('h2', null, ico('chat'), '日常用語'),
-      ph.length ? h('table', { class: 'phrases' }, h('tbody', null, ph.map(({ r }) => h('tr', null,
+      ph.length ? h('table', { class: 'phrases' }, h('tbody', null, ph.map(({ r }, i) => h('tr', state.edit ? null : { class: 'tap', onclick: (e) => { if (!e.target.closest('a') && !String(getSelection())) openPhraseCard(ph.map((x) => x.r), i); } },
         h('td', { translate: 'no' }, field(ref('日常用語', r, 0), { noLink: true }),
           state.edit ? h('div', { class: 'phrase-roman-edit' }, field(ref('日常用語', r, 3), { noLink: true, placeholder: '拼音' }))
             : cell('日常用語', r, 3)?.v ? h('small', { class: 'phrase-roman' }, cell('日常用語', r, 3).v) : null),
         [1, 2].map((c) => h('td', null, field(ref('日常用語', r, c), { noLink: true }))))))) : emptyHint('試算表的「日常用語」分頁還是空的。'),
+      ph.length && !state.edit ? h('button', { class: 'link phrase-more', onclick: () => openPhraseCard(ph.map((x) => x.r), 0) }, '🃏 用單字卡看', h('small', null, '（點句子也可以打開）')) : null,
       !ph.length ? h('button', { class: 'add-sec phrase-add', onclick: suggestPhrases }, '＋ 帶入日文常用語', h('small', null, '打招呼、點餐、結帳、廁所、給司機看的地址…'))
         : state.edit ? h('button', { class: 'link phrase-more', onclick: suggestPhrases }, '✨ 補上常用語／拼音') : null,
       state.edit ? addPhraseForm() : null)), sortCard('notes', 'theme', themeCard())]),
@@ -2952,6 +2953,90 @@ function renderNotes() {
     sheetLinkBtn(),
   ];
 }
+/* 唸日常用語：用手機、電腦內建的語音（speechSynthesis），不用另外的服務。這段和下面的單字卡照 JoTrip 350c78b、86b2b69 */
+const SPEAK_LANG = { 日文: 'ja-JP', 韓文: 'ko-KR', 泰文: 'th-TH', 越南文: 'vi-VN', 法文: 'fr-FR', 德文: 'de-DE', 西班牙文: 'es-ES', 義大利文: 'it-IT', 廣東話: 'zh-HK', 英文: 'en-US' };
+/** 這句是什麼語言（回傳「日文」這種名稱）：有特別文字的看文字，其他看第 1 列的標題；認不出來是空白 */
+function phraseLang(text) {
+  if (/[\u3040-\u30ff]/.test(text)) return '日文';
+  if (/[\uac00-\ud7af]/.test(text)) return '韓文';
+  if (/[\u0e00-\u0e7f]/.test(text)) return '泰文';
+  const head = val('日常用語', 0, 0).trim();
+  return SPEAK_LANG[head] ? head : '';
+}
+/** done(原因)：唸完、中斷或唸不出來時呼叫，唸不出來才有原因 */
+function speak(text, name, done) {
+  const S = window.speechSynthesis, want = SPEAK_LANG[name], norm = (l) => String(l).replace('_', '-').toLowerCase(); // Android 是 ja_JP
+  const all = S.getVoices().map((v) => v.lang);
+  const fit = all.filter((l) => (want === 'zh-HK' ? /^(zh-hk|yue)/ : new RegExp('^' + want.slice(0, 2) + '\\b')).test(norm(l)));
+  const none = `這支裝置沒有${name}語音，可以到系統設定的文字轉語音下載`;
+  if (all.length && !fit.length) return done(none); // 清單是空的可能只是還沒載入，照樣試
+  const u = speak.now = new SpeechSynthesisUtterance(text.replace(/ครับ\/(ค่ะ|คะ)/g, 'ครับ')); // 泰文的男／女語尾只唸一種；留著 u，不然 Chrome 可能不會通知唸完
+  u.lang = fit.find((l) => norm(l) === want.toLowerCase()) || fit[0] || want;
+  u.rate = 0.85;
+  u.onend = () => done();
+  u.onerror = (e) => done(['interrupted', 'canceled'].includes(e.error) ? '' : /unavailable/.test(e.error) ? none : '唸不出來，請再試一次');
+  S.cancel(); S.speak(u);
+}
+
+/** 日常用語的單字卡：一次一句大字，給店員看或照著唸；左右滑、← → 鍵換句子。list：日常用語分頁的列 */
+function openPhraseCard(list, at) {
+  const cards = list.map((r) => [0, 3, 1, 2].map((c) => val('日常用語', r, c))); // 當地語言、拼音、英文、中文
+  const before = document.activeElement;
+  let i = at;
+  const body = h('div', { class: 'pcard-body', 'aria-live': 'polite' }), count = h('span', { class: 'pcard-count' });
+  let talking = 0; // 正在唸的是第幾次（0 是沒在唸）；換句子後，上一句晚到的「唸完」不算
+  const sayBtn = window.speechSynthesis && window.SpeechSynthesisUtterance ? h('button', { type: 'button', class: 'btn pcard-say', onclick: () => {
+    if (talking) return hush();
+    const [local, , en] = cards[i], text = local || en, me = talking = ++openPhraseCard.n;
+    sayMsg.hidden = true;
+    speak(text, local ? phraseLang(local) : '英文', (bad) => {
+      if (talking !== me) return;
+      talking = 0; sayLabel();
+      if (bad) { sayMsg.textContent = '⚠️ ' + bad; sayMsg.hidden = false; }
+    });
+    sayLabel();
+  } }) : null;
+  const sayMsg = h('p', { class: 'pcard-msg', role: 'alert', hidden: true }); // 寫在卡片裡：toast 會被卡片蓋住
+  const sayLabel = () => { if (sayBtn) sayBtn.textContent = talking ? '⏹ 停止' : '🔊 唸出來'; };
+  const hush = () => { if (talking) { talking = 0; window.speechSynthesis.cancel(); } sayLabel(); };
+  if (sayBtn) window.speechSynthesis.getVoices(); // 先叫瀏覽器載入語音清單
+  const show = () => {
+    hush(); sayMsg.hidden = true;
+    const [local, roman, en, zh] = cards[i];
+    if (sayBtn) sayBtn.hidden = !(local ? phraseLang(local) : en); // 只有中文、或認不出是什麼語言，就不唸
+    const big = local || en || zh; // 不認得的國家沒有當地語言，先用英文
+    body.replaceChildren(...[
+      h('p', { class: 'pcard-big' + (big.length > 24 ? ' long' : ''), translate: 'no' }, big),
+      roman ? h('p', { class: 'pcard-roman', translate: 'no' }, roman) : null,
+      zh && zh !== big ? h('p', { class: 'pcard-zh' }, zh) : null,
+      en && en !== big ? h('p', { class: 'pcard-en', translate: 'no' }, en) : null].filter(Boolean));
+    count.textContent = `${i + 1} / ${cards.length}`;
+  };
+  const go = (d) => { i = (i + d + cards.length) % cards.length; show(); };
+  const close = () => { hush(); wrap.remove(); document.removeEventListener('keydown', key); if (before?.isConnected) before.focus(); };
+  const key = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); };
+  const next = h('button', { type: 'button', class: 'btn primary-btn', onclick: () => go(1) }, '下一句 →');
+  const box = h('div', { class: 'ui-dialog-box pcard' },
+    h('div', { class: 'sheet-head' }, count, h('button', { type: 'button', class: 'icon-close', onclick: () => close(), 'aria-label': '關閉' }, '✕')),
+    body, sayBtn, sayMsg,
+    cards.length > 1 ? h('div', { class: 'pcard-btns' }, h('button', { type: 'button', class: 'btn', onclick: () => go(-1) }, '← 上一句'), next) : null);
+  const wrap = h('div', { class: 'ui-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': '日常用語單字卡' }, box);
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+  let from = null; // 左右滑換句子；兩指縮放不算
+  box.addEventListener('touchstart', (e) => { from = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
+  box.addEventListener('touchend', (e) => {
+    if (!from || cards.length < 2) return;
+    const dx = e.changedTouches[0].clientX - from.clientX, dy = e.changedTouches[0].clientY - from.clientY;
+    from = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+  });
+  show();
+  document.body.append(wrap);
+  document.addEventListener('keydown', key);
+  (cards.length > 1 ? next : box.querySelector('.icon-close')).focus();
+}
+openPhraseCard.n = 0;
+
 /* 「📊 打開 Google 試算表」（照 JoTrip b70b19a 的按鈕）：北海道的試算表 ID 本來就寫在 config.js（公開、只能檢視），
  * 不用像 JoTrip 跟 WebApi.gs 要網址；只給這支手機輸入過編輯密碼的人看，一般看行程的人用不到 */
 function sheetLinkBtn() {
