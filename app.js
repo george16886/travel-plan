@@ -61,6 +61,11 @@ const num = (s) => {
   const n = parseFloat(String(s || '').replace(/[^\d.-]/g, ''));
   return isNaN(n) ? 0 : n;
 };
+/** 使用者填的數字（15,000、NT$ 15000、4 人）→ '15000'；不是一個數字（2-3、兩萬、1.5萬）→ null */
+const plainNum = (s) => {
+  const m = /^[^\d.-]*(\d[\d,]*(?:\.\d+)?)[^\d萬万千百kK]*$/.exec(String(s || '').replace(/\s/g, ''));
+  return m ? String(num(m[1])) : null;
+};
 function parseDate(s) {
   const m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(s || '');
   return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
@@ -418,7 +423,7 @@ async function freshData() {
   }
   return false;
 }
-const RETRY_TEXT = '⚠️ 剛才連不上試算表，還沒新增。打好的字都在，連上網路後再按一次「新增」。';
+const OFFLINE_ADD = '現在連不上試算表，還沒新增。打好的字都在，連上網路後再按一次「新增」';
 const offlineToast = () => { render(); toast('現在連不上試算表，還沒有改，請稍後再試', 4500); };
 
 function setData(data, { auto = false } = {}) {
@@ -660,9 +665,10 @@ const linkTip = () => h('span', { class: 'link-tip' }, '📍 地圖要準：在 
 
 /** 回傳 Promise：有輸入框 → 輸入的文字（取消是 null）；沒有 → true / null */
 function uiDialog({ title, text, input = false, value = '', placeholder = '', type = 'text', multiline = false, readonly = false,
-  ok = '確定', cancel = '取消', danger = false, body = null, fields = null } = {}) {
+  ok = '確定', cancel = '取消', danger = false, body = null, fields = null, check = null } = {}) {
   return new Promise((resolve) => {
-    // fields：[{ name, label, value, placeholder, hint, tip, options, mode }] → 回傳 { name: 值 }
+    // fields：[{ name, label, value, placeholder, hint, tip, options, mode }] → 回傳 { name: 值 }（前後空白去掉）
+    // check(值)：按確定時先檢查（可以是 async）。回傳 { msg, at } 就不關，原因寫在 at 那格下面；沒回傳才關（照 JoTrip）
     const fieldEls = fields ? fields.map((f) => {
       const el = f.options ? h('select', { class: 'in' }, f.options.map((o) => h('option', { value: o.value }, o.label))) : h('input', { class: 'in', type: 'text', inputmode: f.mode || null, placeholder: f.placeholder || '', autocomplete: 'off' });
       el.value = f.value || (f.options ? f.options[0].value : '');
@@ -674,13 +680,30 @@ function uiDialog({ title, text, input = false, value = '', placeholder = '', ty
     if (inp) inp.value = value || '';
     let done = false;
     const close = (v) => { if (done) return; done = true; wrap.remove(); document.removeEventListener('keydown', key); resolve(v); };
-    const submit = () => close(fieldEls ? Object.fromEntries(fieldEls.map((x) => [x.f.name, x.el.value])) : inp && !readonly ? inp.value : true);
+    const errEl = check ? h('p', { class: 'ui-err', role: 'alert' }) : null;
+    const submit = async () => {
+      const v = fieldEls ? Object.fromEntries(fieldEls.map((x) => [x.f.name, x.el.value.trim()])) : inp && !readonly ? inp.value : true;
+      if (!check) return close(v);
+      if (okBtn.disabled) return; // 還在檢查，不重複送
+      okBtn.disabled = true; okBtn.textContent = '請稍候…'; errEl.remove();
+      let bad;
+      try { bad = await check(v); } catch (e) { bad = { msg: e.message }; }
+      if (!bad) return close(v);
+      okBtn.disabled = false; okBtn.textContent = ok;
+      if (done) return; // 檢查到一半就按了取消
+      const at = fieldEls?.find((x) => x.f.name === bad.at);
+      errEl.textContent = '⚠️ ' + bad.msg;
+      if (at) at.wrap.after(errEl); else btns.before(errEl);
+      (at?.el || okBtn).focus();
+      errEl.scrollIntoView({ block: 'nearest' });
+    };
     const key = (e) => {
       if (e.key === 'Escape') close(null);
       // 停在按鈕上就讓它按那顆（不然停在「取消」按 Enter 也會變成確定）
       else if (e.key === 'Enter' && !multiline && e.target.tagName !== 'BUTTON') { e.preventDefault(); submit(); }
     };
     const okBtn = h('button', { type: 'button', class: 'btn primary-btn' + (danger ? ' danger' : ''), onclick: submit }, ok);
+    const btns = h('div', { class: 'ui-dialog-btns' }, cancel ? h('button', { type: 'button', class: 'btn', onclick: () => close(null) }, cancel) : null, okBtn);
     const wrap = h('div', { class: 'ui-dialog', role: 'dialog', 'aria-modal': 'true' },
       h('div', { class: 'ui-dialog-box' },
         title ? h('h3', null, title) : null,
@@ -688,8 +711,7 @@ function uiDialog({ title, text, input = false, value = '', placeholder = '', ty
         body,
         inp,
         fieldEls ? h('div', { class: 'ui-fields' }, fieldEls.map((x) => x.wrap)) : null,
-        h('div', { class: 'ui-dialog-btns' },
-          cancel ? h('button', { type: 'button', class: 'btn', onclick: () => close(null) }, cancel) : null, okBtn)));
+        btns));
     wrap.addEventListener('click', (e) => { if (e.target === wrap) close(null); });
     document.body.append(wrap);
     document.addEventListener('keydown', key);
@@ -2093,40 +2115,44 @@ function stayNightsEditor(s, P) {
 /** 這晚還沒有住宿：新增一段，從今晚開始住幾晚。沒開編輯模式也看得到（回程日除外） */
 function addStayButton(d, P) {
   if (!canShape() || !P.stayRows || (!state.edit && d === P.days.at(-1))) return null;
-  const add = async (was = {}, msg = '') => {
-    if (!ensureToken(() => add(was))) return;
+  const add = async () => {
+    if (!ensureToken(add)) return;
     // 人數先填那晚還在的人（有人先回家就不算），可以改
-    const people = was.people ?? String(partsFor(d.c, true)?.length || parseMoney().names.length || '');
-    const r = await uiDialog({ title: '新增住宿（從今晚開始）', ok: '新增', text: msg, fields: [
-      { name: 'name', label: '住宿名稱', value: was.name, placeholder: '例如：札幌站前飯店' },
-      { name: 'book', label: '訂房網址', value: was.book, hint: '選填', placeholder: '貼上 Airbnb、Booking、Agoda…的連結' },
-      { name: 'nights', label: '住幾晚', value: was.nights, options: nightOptions(d.c, freeNights(d.c, P), P) },
-      { name: 'addr', label: '地址或 Google 地圖連結', value: was.addr, hint: '選填，地圖和給司機看會比較準', placeholder: '貼上地址或 maps.app.goo.gl/…', tip: true },
-      { name: 'hotel', label: '簡稱', value: was.hotel, hint: '選填，行程和地圖上顯示的短名', placeholder: '例如：札幌飯店' },
+    const people = String(partsFor(d.c, true)?.length || parseMoney().names.length || '');
+    const isUrl = (x) => /^https?:\/\//i.test(x);
+    const r = await uiDialog({ title: '新增住宿（從今晚開始）', ok: '新增', fields: [
+      { name: 'name', label: '住宿名稱', placeholder: '例如：札幌站前飯店' },
+      { name: 'book', label: '訂房網址', hint: '選填', placeholder: '貼上 Airbnb、Booking、Agoda…的連結' },
+      { name: 'nights', label: '住幾晚', options: nightOptions(d.c, freeNights(d.c, P), P) },
+      { name: 'addr', label: '地址或 Google 地圖連結', hint: '選填，地圖和給司機看會比較準', placeholder: '貼上地址或 maps.app.goo.gl/…', tip: true },
+      { name: 'hotel', label: '簡稱', hint: '選填，行程和地圖上顯示的短名', placeholder: '例如：札幌飯店' },
       { name: 'people', label: '人數', value: people, hint: '選填', mode: 'numeric' },
-      { name: 'price', label: '總價（台幣）', value: was.price, hint: '選填，填了就能一鍵記帳', placeholder: '例如：15000', mode: 'decimal' }] });
+      { name: 'price', label: '總價（台幣）', hint: '選填，填了就能一鍵記帳', placeholder: '例如：15000', mode: 'decimal' }],
+    check: async (v) => {
+      if (!v.name) return { msg: '請填住宿名稱', at: 'name' };
+      if (v.book && !isUrl(v.book)) return { msg: '訂房網址要是 https:// 開頭的連結', at: 'book' };
+      if (v.book && isUrl(v.addr) && !isMapLink(v.addr)) return { msg: '這格請填地址，或貼 Google 地圖的連結', at: 'addr' };
+      if (v.people && plainNum(v.people) == null) return { msg: '人數請填一個數字', at: 'people' };
+      if (v.price && plainNum(v.price) == null) return { msg: '總價請填一個數字', at: 'price' };
+      // 只貼了地圖連結：順便查出地址填進去，才算得出從上一站過來要多久（查太久就先不填）
+      if (isMapLink(v.addr) && linkGeo()) await Promise.race([geocodeAll([v.addr]).catch(() => {}), new Promise((ok) => setTimeout(ok, 12000))]);
+      if (!(await freshData())) return { msg: OFFLINE_ADD }; // 先拿最新的：列可能往下移，這晚也可能剛被別人填了
+      const P2 = parsePlan(), free = freeNights(d.c, P2);
+      if (!P2.days.find((x) => x.c === d.c)?.stay && +v.nights > free) return { msg: `後面剛被別人填了住宿，最多只能住 ${free} 晚`, at: 'nights' };
+    } });
     if (!r) return;
-    const v = Object.fromEntries(Object.entries(r).map(([k, x]) => [k, x.trim()]));
-    const { name, addr } = v, isUrl = (x) => /^https?:\/\//i.test(x);
-    if (!name) return add(v, '⚠️ 請填住宿名稱');
-    if (v.book && !isUrl(v.book)) return add(v, '⚠️ 訂房網址要是 https:// 開頭的連結');
-    if (v.price && !num(v.price)) return add(v, '⚠️ 總價請填數字');
-    if (v.people && !num(v.people)) return add(v, '⚠️ 人數請填數字');
-    toast('新增住宿中…');
-    // 只貼了地圖連結：順便查出地址填進去，才算得出從上一站過來要多久（查太久就先不填）
-    if (isMapLink(addr) && linkGeo()) await Promise.race([geocodeAll([addr]).catch(() => {}), new Promise((ok) => setTimeout(ok, 12000))]);
-    const found = isMapLink(addr) ? String(geoCache[addr]?.addr || '').replace(/^日本、\s*/, '') : '';
-    if (!(await freshData())) { offlineToast(); return add(v, RETRY_TEXT); } // 打好的字留著，等一下再按一次就好
-    const P2 = parsePlan();
+    const { name, addr } = r, P2 = parsePlan();
     if (!P2.stayRows || P2.days.find((x) => x.c === d.c)?.stay) { render(); return toast('這晚剛被別人填了住宿'); }
+    toast('新增住宿中…');
     // 跟其他住宿一樣：訂房網址掛在名稱上、Google 地圖連結掛在「酒店」（簡稱）那格。地址欄貼了別的網址，就當成訂房網址
-    const map = isMapLink(addr) ? addr : '', book = v.book || (!map && isUrl(addr) ? addr : '');
-    const put = (r, t, l) => (r >= 0 && t ? [{ op: 'set', sheet: '行程表', row: r + 1, col: d.c + 1, v: t, old: cell('行程表', r, d.c)?.v || '', ...(l ? { l } : {}) }] : []);
-    queueOps([stayOp(P2, d.c, Math.min(+v.nights || 1, freeNights(d.c, P2))), ...put(P2.stayRows[0] + 1, name, book),
-      ...put(P2.rHotel, v.hotel || (map ? name : ''), map), ...put(P2.rAddr, isUrl(addr) ? found : addr),
-      ...put(P2.rPeople, v.people ? String(num(v.people)) : ''), ...put(P2.rStayPrice, v.price ? String(num(v.price)) : '')], { now: true, reload: true });
+    const map = isMapLink(addr) ? addr : '', book = r.book || (!map && isUrl(addr) ? addr : '');
+    const found = map ? String(geoCache[map]?.addr || '').replace(/^日本、\s*/, '') : '';
+    const put = (row, t, l) => (row >= 0 && t ? [{ op: 'set', sheet: '行程表', row: row + 1, col: d.c + 1, v: t, old: cell('行程表', row, d.c)?.v || '', ...(l ? { l } : {}) }] : []);
+    queueOps([stayOp(P2, d.c, +r.nights), ...put(P2.stayRows[0] + 1, name, book),
+      ...put(P2.rHotel, r.hotel || (map ? name : ''), map), ...put(P2.rAddr, isUrl(addr) ? found : addr),
+      ...put(P2.rPeople, plainNum(r.people)), ...put(P2.rStayPrice, plainNum(r.price))], { now: true, reload: true });
   };
-  return h('button', { class: 'btn add-day', onclick: () => add() }, '＋ 新增住宿（從今晚開始）');
+  return h('button', { class: 'btn add-day', onclick: add }, '＋ 新增住宿（從今晚開始）');
 }
 
 /* ---------- 路上交通：一天加第二段、第三段（照 JoTrip） ---------- */
@@ -2154,22 +2180,23 @@ function addLegOps(P, d, { name, note, price }) {
 
 function addLegButton(d, P) {
   if (!canEditLegs(P)) return null;
-  const add = async (was = {}) => {
-    if (!ensureToken()) return;
-    const r = await uiDialog({ title: `新增一段交通（${md(d.date)}）`, ok: '新增', text: was.name ? RETRY_TEXT : '', fields: [
-      { name: 'name', label: '怎麼去', value: was.name, placeholder: '例如：租車 札幌 → 小樽', hint: '寫「起點 → 終點」就能一鍵查路線' },
-      { name: 'note', label: '補充', value: was.note, hint: '選填', placeholder: '例如：取車 10:00・預約編號 ABC123' },
-      { name: 'price', label: '交通費（台幣）', value: was.price, hint: '選填', placeholder: '例如：3200' }] });
+  const add = async () => {
+    if (!ensureToken(add)) return;
+    const r = await uiDialog({ title: `新增一段交通（${md(d.date)}）`, ok: '新增', fields: [
+      { name: 'name', label: '怎麼去', placeholder: '例如：租車 札幌 → 小樽', hint: '寫「起點 → 終點」就能一鍵查路線' },
+      { name: 'note', label: '補充', hint: '選填', placeholder: '例如：取車 10:00' },
+      { name: 'price', label: '交通費（台幣）', hint: '選填', placeholder: '例如：3200', mode: 'decimal' }],
+    check: async (v) => {
+      if (!v.name) return { msg: '請填怎麼去', at: 'name' };
+      if (v.price && plainNum(v.price) == null) return { msg: '交通費請填一個數字', at: 'price' };
+      if (!(await freshData())) return { msg: OFFLINE_ADD }; // 先拿最新的：別人可能剛好也加了一段
+    } });
     if (!r) return;
-    const v = { name: r.name.trim(), note: r.note.trim(), price: r.price.trim() };
-    if (!v.name) return toast('請填怎麼去');
-    if (v.price && !num(v.price)) return toast('交通費請填數字');
     toast('新增交通中…');
-    if (!(await freshData())) { offlineToast(); return add(r); }
     const P2 = parsePlan(), d2 = P2.days.find((x) => x.c === d.c);
-    if (d2) queueOps(addLegOps(P2, d2, v), { now: true, reload: true });
+    if (d2) queueOps(addLegOps(P2, d2, { ...r, price: plainNum(r.price) || '' }), { now: true, reload: true });
   };
-  return h('button', { class: 'btn add-day', onclick: () => add() }, '＋ 新增一段交通');
+  return h('button', { class: 'btn add-day', onclick: add }, '＋ 新增一段交通');
 }
 
 /* 租車用幾天：把那格橫向合併（跟試算表版合併「租車」一樣），每天都看得到，最後一天是還車 */

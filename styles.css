@@ -694,6 +694,7 @@ h2 > .ico { width: 1.5em; height: 1.5em; vertical-align: -0.38em; }
 .ui-field small { font-weight: 400; color: var(--muted); margin-left: 6px; }
 .ui-field .in { font-weight: 400; }
 .ui-fields { display: grid; gap: 10px; }
+.ui-dialog-box .ui-err { color: var(--navy); font-weight: 700; }
 .ui-dialog-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .ui-dialog-btns .btn { padding: 8px 18px; font-size: 0.95rem; }
 .btn.primary-btn.danger { background: #c0392b; }
