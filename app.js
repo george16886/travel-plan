@@ -1708,20 +1708,23 @@ function renderPlan() {
     }, h('b', null, md(d.date)), h('small', null, `${themeIcon(d.theme?.v)}D${i + 1} ${WEEK[d.date.getDay()]}`),
       d.region?.v ? h('small', { class: 'chip-city' }, chipCity(d.region.v)) : null)));
 
-  // 重畫後日期列會回到最左邊：換了一天就把選中的那天捲到中間，同一天（例如自動更新）就留在原本的位置
-  const old = document.querySelector('.day-chips');
-  const keep = old && renderPlan.chipDay === state.day ? old.scrollLeft : null;
-  renderPlan.chipDay = state.day;
-  state.afterRender.push(() => {
-    const a = chips.querySelector('.chip.active');
-    if (keep !== null) chips.scrollLeft = keep;
-    else if (a) chips.scrollLeft += a.getBoundingClientRect().left + a.offsetWidth / 2 - chips.getBoundingClientRect().left - chips.clientWidth / 2;
-  });
+  keepChips(chips, '.day-chips', state.day);
 
   if (state.day === 'all') return [chips, renderOverview(P)];
   const d = days.find((x) => x.c === state.day) || days[0];
   const idx = days.indexOf(d);
   return [chips, renderDay(d, idx, P)];
+}
+
+/** 重畫後日期列會回到最左邊：換了一天就把選中的那天捲到中間，同一天（例如自動更新）就留在原本的位置 */
+function keepChips(row, sel, day) {
+  const old = document.querySelector(sel), keep = old && keepChips[sel] === day ? old.scrollLeft : null;
+  keepChips[sel] = day;
+  state.afterRender.push(() => {
+    const a = row.querySelector('.active');
+    if (keep !== null) row.scrollLeft = keep;
+    else if (a) row.scrollLeft += a.getBoundingClientRect().left + a.offsetWidth / 2 - row.getBoundingClientRect().left - row.clientWidth / 2;
+  });
 }
 
 /** 「做成分享圖」按鈕（share.js 畫圖）；編輯模式不顯示 */
@@ -2553,11 +2556,13 @@ function renderPlaces() {
     return el;
   };
   const dayChip = (v, label, extra) => h('button', { class: 'tag' + (F.day === v ? ' active' : ''), onclick: () => { F.day = v; render(); } }, label, extra);
+  const dayRow = h('div', { class: 'tags day-tags' }, dayChip('all', '📅 所有日期'),
+    days.map((d) => dayChip(d.c, `${md(d.date)} ${WEEK[d.date.getDay()]}`, d.region?.v ? h('small', null, ' ' + shortRegion(d.region.v)) : null)));
+  keepChips(dayRow, '.day-tags', F.day);
   return [
     h('div', { class: 'filters card' },
       search,
-      h('div', { class: 'tags day-tags' }, dayChip('all', '📅 所有日期'),
-        days.map((d) => dayChip(d.c, `${md(d.date)} ${WEEK[d.date.getDay()]}`, d.region?.v ? h('small', null, ' ' + shortRegion(d.region.v)) : null))),
+      dayRow,
       sel ? h('label', { class: 'only-planned' }, h('input', { type: 'checkbox', checked: F.onlyPlanned, onchange: (e) => { F.onlyPlanned = e.target.checked; render(); } }),
         ` 只看已排入 ${md(sel.date)} 行程的`) : null,
       h('div', { class: 'tags' }, chip('kind', 'all', '全部'), chip('kind', '吃', [ico('onigiri'), '美食']), chip('kind', '景點', [ico('mountain'), '景點']), cats.map((c) => chip('kind', c, c))),

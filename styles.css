@@ -540,6 +540,7 @@ body.sheet-open { overflow: hidden; }
 button.btn { border: 0; cursor: pointer; }
 .day-tags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .day-tags::-webkit-scrollbar { display: none; }
+@media (min-width: 900px), (hover: hover) and (pointer: fine) { .day-tags { flex-wrap: wrap; overflow-x: visible; } } /* 電腦不能左右滑，放不下就換排 */
 .day-tags .tag { white-space: nowrap; flex: 0 0 auto; }
 .day-tags .tag small { opacity: 0.7; font-size: 0.75em; }
 .only-planned { display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
