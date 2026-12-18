@@ -787,7 +787,12 @@ body:not(.theme-ehon):not(.theme-pixel):not(.theme-sketch):not(.theme-hand):not(
 .pv-cat h4 { margin: 0 0 3pt; font-size: 10.5pt; }
 .pv-cat ul { list-style: none; margin: 0; padding: 0; }
 .pv-cat li { display: flex; gap: 6pt; align-items: baseline; padding: 1pt 0; }
-.print-row { justify-content: center; margin: 0 0 12px; }
+/* 「更多」頁最下面：列印、更改編輯密碼、Google 試算表，一排等寬的小卡片（外框沿用 .help-link，跟著外觀變） */
+.foot-tools { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin: 0 0 12px; }
+.foot-tools .foot-tool { flex-direction: column; justify-content: center; gap: 4px; width: 100%; margin: 0; padding: 12px 4px; font-size: 0.85rem; line-height: 1.35; text-align: center; cursor: pointer; }
+button.foot-tool { border: 0; font-family: inherit; }
+.foot-ico { font-size: 1.35rem; line-height: 1.2; }
+.foot-tools.one .foot-tool { flex-direction: row; }
 .pv-notes .pv-wide { grid-column: 1 / -1; }
 .pv-notes dd, .pv-table td { overflow-wrap: anywhere; }
 .pv-table td:nth-child(-n+2), .pv-table th:nth-child(-n+2) { white-space: nowrap; }

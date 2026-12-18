@@ -3398,9 +3398,8 @@ function renderNotes() {
       !ph.length ? h('button', { class: 'add-sec phrase-add', onclick: suggestPhrases }, '＋ 帶入日文常用語', h('small', null, '打招呼、點餐、結帳、廁所、給司機看的地址…'))
         : state.edit ? h('button', { class: 'link phrase-more', onclick: suggestPhrases }, '✨ 補上常用語／拼音') : null,
       state.edit ? addPhraseForm() : null)), sortCard('notes', 'theme', themeCard())]),
-    h('a', { class: 'help-link', href: 'help.html' }, ico('chat'), '使用說明：記帳、導航、給司機看怎麼用 →'),
-    window.openPrint ? h('div', { class: 'share-row print-row' }, h('button', { class: 'link', onclick: () => window.openPrint() }, '🖨️ 列印 / 存 PDF')) : null,
-    sheetLinkBtn(),
+    h('a', { class: 'help-link', href: 'help.html' }, ico('chat'), '使用說明：記帳、導航、給司機看 →'),
+    footTools(),
   ];
 }
 /* 唸日常用語：用手機、電腦內建的語音（speechSynthesis），不用另外的服務。這段和下面的單字卡照 JoTrip 350c78b、86b2b69 */
@@ -3490,13 +3489,19 @@ function openPhraseCard(list, at) {
 }
 openPhraseCard.n = 0;
 
-/* 「📊 打開 Google 試算表」（照 JoTrip b70b19a 的按鈕）：北海道的試算表 ID 本來就寫在 config.js（公開、只能檢視），
+/* 「更多」頁最下面一排：列印、更改編輯密碼、Google 試算表。
+ * 試算表的按鈕（照 JoTrip b70b19a）：北海道的試算表 ID 本來就寫在 config.js（公開、只能檢視），
  * 不用像 JoTrip 跟 WebApi.gs 要網址；只給這支手機輸入過編輯密碼的人看，一般看行程的人用不到 */
-function sheetLinkBtn() {
+function footTools() {
   let token = '';
   try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch {}
-  if (!CFG.SHEET_ID || !token) return null;
-  return h('div', { class: 'share-row print-row' }, state.data?.pw ? h('button', { class: 'link', onclick: changePassword }, '🔑 更改編輯密碼') : null, h('a', { class: 'link', href: `https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/edit`, target: '_blank', rel: 'noopener' }, '📊 打開 Google 試算表'));
+  const tool = (tag, icon, label, attrs) => h(tag, { class: 'help-link foot-tool', ...attrs }, h('span', { class: 'foot-ico', 'aria-hidden': 'true' }, icon), label);
+  const list = [
+    window.openPrint ? tool('button', '🖨️', '列印 / 存 PDF', { onclick: () => window.openPrint() }) : null,
+    token && state.data?.pw ? tool('button', '🔑', '更改編輯密碼', { onclick: changePassword }) : null,
+    token && CFG.SHEET_ID ? tool('a', '📊', 'Google 試算表', { href: `https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/edit`, target: '_blank', rel: 'noopener' }) : null,
+  ].filter(Boolean);
+  return list.length ? h('div', { class: 'foot-tools' + (list.length === 1 ? ' one' : '') }, list) : null;
 }
 
 /** 換編輯密碼（照 JoTrip；要現在的密碼，WebApi.gs 的 password_）。WebApi.gs 還沒更新的話，讀取的資料沒有 pw，按鈕不會出現 */
