@@ -150,6 +150,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 14px 14px 80px; }
 }
 .card h2 { font-size: 1.02rem; margin: 0 0 12px; color: var(--navy); }
 .card h2 small { font-weight: 500; }
+.card h2 > .h2-add { float: right; margin: -5px 0 -5px 8px; padding: 5px 12px; font-size: 0.85rem; } /* 卡片右上角的「＋ 新增」 */
 .muted { color: var(--muted); }
 .strong { font-weight: 700; }
 .pill {

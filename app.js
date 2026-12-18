@@ -3017,10 +3017,11 @@ async function addSectionPrompt(sections) {
   return name;
 }
 
-/* ---------- 不在編輯模式也能新增：行程、美食景點（像記帳的「＋ 記一筆」） ---------- */
+/* ---------- 不在編輯模式也能新增：行程、美食景點、備註、日常用語（像記帳的「＋ 記一筆」） ---------- */
 
 function openAdd(kind) {
-  ['place', 'place:cat', 'add-plan'].forEach((k) => drafts.delete(k)); // 每次打開都是空的
+  ['place', 'place:cat', 'add-plan', 'add-note'].forEach((k) => drafts.delete(k)); // 每次打開都是空的
+  if (kind === 'phrase' || state.addOpen === 'phrase') phraseForm = null;
   state.addOpen = kind;
   document.body.classList.toggle('sheet-open', !!kind);
   render();
@@ -3035,6 +3036,7 @@ function addFab() {
   return null;
 }
 
+const ADD_TITLE = { plan: '＋ 新增行程', place: '＋ 新增美食 / 景點', note: '＋ 新增備註', phrase: '＋ 新增日常用語' };
 function addSheet() {
   if (!state.addOpen) return null;
   const close = () => openAdd(null);
@@ -3044,13 +3046,33 @@ function addSheet() {
     body = addPlaceForm(parsePlaces().groups);
     body.classList.remove('card');
     body.querySelector('h2')?.remove(); // 標題已經在上面
-  }
+  } else if (state.addOpen === 'note') body = addNoteForm(close);
+  else if (state.addOpen === 'phrase') body = addPhraseForm();
   if (!body) return null;
   return h('div', { class: 'sheet-backdrop', onclick: (e) => { if (e.target === e.currentTarget) close(); } },
     h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
-      h('div', { class: 'sheet-head' }, h('h2', null, state.addOpen === 'plan' ? '＋ 新增行程' : '＋ 新增美食 / 景點'),
+      h('div', { class: 'sheet-head' }, h('h2', null, ADD_TITLE[state.addOpen]),
         h('button', { class: 'icon-close', onclick: close, 'aria-label': '關閉' }, '✕')),
       body));
+}
+
+/** 新增備註：內容、連結（選填）；只貼網址也可以 */
+function addNoteForm(close) {
+  const text = h('textarea', { class: 'in', rows: 3, placeholder: '例如：雪票在櫃台換，要帶護照', 'aria-label': '備註內容' });
+  const link = h('input', { class: 'in', placeholder: '連結（選填）', inputmode: 'url', 'aria-label': '連結' });
+  keepDraft('add-note', [text, link]);
+  const submit = () => {
+    let v = text.value.trim(), l = link.value.trim();
+    const m = v.match(/https?:\/\/\S+/);
+    if (m && !l) { l = m[0]; v = v.replace(l, '').trim(); }
+    if (!v && !l) { toast('請填備註內容'); return text.focus(); }
+    if (l && !/^https?:\/\//i.test(l)) { toast('連結要是 https:// 開頭的網址'); return link.focus(); }
+    if (!ensureToken(submit)) return;
+    queueOps([{ op: 'append', sheet: '備註', col: 1, startRow: 1, v: v || l, ...(l ? { l } : {}) }], { now: true, reload: true });
+    toast('備註新增中…');
+    close();
+  };
+  return h('div', { class: 'add-form plan-add' }, text, link, h('button', { class: 'primary', onclick: submit }, '新增到試算表'));
 }
 
 /** 新增行程：選哪一天、做什麼、Google 地圖連結（選填） */
@@ -3359,11 +3381,13 @@ function renderNotes() {
     if (!state.edit) holdSort(li, { onReorder: (from, to) => moveRows(S, notes.map((x) => x.r), from, to) });
     return li;
   };
+  // 閱讀時卡片右上角的「＋ 新增」；編輯模式的新增在卡片最下面
+  const addBtn = (kind, what) => (state.edit ? null : h('button', { class: 'btn h2-add', 'aria-label': `新增${what}`, onclick: () => openAdd(kind) }, '＋ 新增'));
   return [
-    ...sortCards('notes', [sortCard('notes', 'notes', h('section', { class: 'card' }, h('h2', null, ico('memo'), '備註'),
+    ...sortCards('notes', [sortCard('notes', 'notes', h('section', { class: 'card' }, h('h2', null, ico('memo'), '備註', addBtn('note', '備註')),
       notes.length ? h('ul', { class: 'notes' }, notes.map(noteRow)) : emptyHint('沒有備註'),
       state.edit ? addItemForm('note', (v, l) => queueOps([{ op: 'append', sheet: S, col: 1, startRow: 1, v: l && !v ? l : v, l }], { now: true, reload: true }), '新增備註') : null)),
-    sortCard('notes', 'phrases', h('section', { class: 'card' }, h('h2', null, ico('chat'), '日常用語'),
+    sortCard('notes', 'phrases', h('section', { class: 'card' }, h('h2', null, ico('chat'), '日常用語', addBtn('phrase', '日常用語')),
       ph.length ? h('table', { class: 'phrases' }, h('tbody', null, ph.map(({ r }, i) => h('tr', state.edit ? { class: 'phrase-edit' } : { class: 'tap', onclick: (e) => { if (!e.target.closest('a') && !String(getSelection())) openPhraseCard(ph.map((x) => x.r), i); } },
         h('td', { translate: 'no' }, field(ref('日常用語', r, 0), { noLink: true, placeholder: '日文' }),
           state.edit ? h('div', { class: 'phrase-roman-edit' }, field(ref('日常用語', r, 3), { noLink: true, placeholder: '拼音' }))
@@ -3589,6 +3613,7 @@ function addPhraseForm() {
       j = await (await fetch(CFG.PHRASE_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ zh: text, lang: head[0], cc }) })).json();
     } catch { j = { error: '連不上翻譯，請檢查網路，或自己填' }; }
     autoBtn.disabled = false; autoBtn.textContent = '✨ 自動帶入'; zh.readOnly = false;
+    if (phraseForm?.el !== el) return; // 翻到一半關掉了
     if (!j.ok) return toast(j.error || '翻譯沒有成功，請再試一次，或自己填', 4000);
     for (const [el, v] of [[local, j.local], [en, j.en], [roman, j.roman]]) {
       if (!el || (el.value.trim() && el.value !== auto.get(el))) continue; // 自己填的不蓋掉
@@ -3599,12 +3624,15 @@ function addPhraseForm() {
   const autoBtn = canAuto ? h('button', { type: 'button', class: 'btn', onclick: fill }, '✨ 自動帶入') : null;
   if (autoBtn) zh.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fill(); } });
   const add = () => {
-    if (autoBtn?.disabled || !all.some((x) => x?.value.trim())) return;
+    if (autoBtn?.disabled) return;
+    if (!all.some((x) => x?.value.trim())) { toast('請先填一句'); return zh.focus(); }
+    if (!ensureToken(add)) return;
     const cols = {};
     all.forEach((x, c) => { if (x?.value.trim()) cols[c + 1] = { v: x.value.trim() }; });
     queueOps([{ op: 'insert', sheet: '日常用語', startRow: 2, cols, checkCols: [1, 2, 3] }], { now: true, reload: true });
     all.forEach((x) => { if (x) x.value = ''; });
     auto.clear();
+    if (state.addOpen === 'phrase') { toast('日常用語新增中…'); openAdd(null); }
   };
   phraseForm?.all.forEach((x, c) => { if (x?.value && all[c]) all[c].value = x.value; }); // 標題或國家剛載入完：字搬過來
   const el = h('div', { class: 'phrase-new' },
