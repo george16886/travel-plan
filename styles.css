@@ -353,7 +353,7 @@ button.link.danger { color: var(--warm); }
 
 /* 備註 */
 .notes { list-style: none; padding: 0; margin: 0; }
-.notes li { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0; border-bottom: 1px solid var(--ice); word-break: break-all; }
+.notes li { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0; border-bottom: 1px solid var(--ice); word-break: break-all; white-space: pre-line; }
 .notes li > :first-child { font-weight: 700; }
 .notes .note-edit { position: relative; padding-right: 38px; }
 .note-edit .del { position: absolute; top: 12px; right: 0; } /* 刪除在右上角 */

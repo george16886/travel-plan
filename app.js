@@ -3056,6 +3056,15 @@ function addSheet() {
       body));
 }
 
+/** 存一則備註，畫面上馬上看得到（A 欄第一個空格，跟 WebApi.gs 的 append 找的位置一樣） */
+function saveNote(v, l) {
+  const S = '備註';
+  queueOps([{ op: 'append', sheet: S, col: 1, startRow: 1, v: v || l, ...(l ? { l } : {}) }], { now: true, reload: true });
+  const rows = sheet(S).rows; let r = 0;
+  while (rows[r]?.[0]?.v) r++;
+  setLocal(S, r, 0, v || l, l || undefined);
+}
+
 /** 新增備註：內容、連結（選填）；只貼網址也可以 */
 function addNoteForm(close) {
   const text = h('textarea', { class: 'in', rows: 3, placeholder: '例如：雪票在櫃台換，要帶護照', 'aria-label': '備註內容' });
@@ -3068,8 +3077,8 @@ function addNoteForm(close) {
     if (!v && !l) { toast('請填備註內容'); return text.focus(); }
     if (l && !/^https?:\/\//i.test(l)) { toast('連結要是 https:// 開頭的網址'); return link.focus(); }
     if (!ensureToken(submit)) return;
-    queueOps([{ op: 'append', sheet: '備註', col: 1, startRow: 1, v: v || l, ...(l ? { l } : {}) }], { now: true, reload: true });
-    toast('備註新增中…');
+    saveNote(v, l);
+    toast('已加到備註');
     close();
   };
   return h('div', { class: 'add-form plan-add' }, text, link, h('button', { class: 'primary', onclick: submit }, '新增到試算表'));
@@ -3386,7 +3395,7 @@ function renderNotes() {
   return [
     ...sortCards('notes', [sortCard('notes', 'notes', h('section', { class: 'card' }, h('h2', null, ico('memo'), '備註', addBtn('note', '備註')),
       notes.length ? h('ul', { class: 'notes' }, notes.map(noteRow)) : emptyHint('沒有備註'),
-      state.edit ? addItemForm('note', (v, l) => queueOps([{ op: 'append', sheet: S, col: 1, startRow: 1, v: l && !v ? l : v, l }], { now: true, reload: true }), '新增備註') : null)),
+      state.edit ? addItemForm('note', (v, l) => { saveNote(v, l); safeRender(); }, '新增備註') : null)),
     sortCard('notes', 'phrases', h('section', { class: 'card' }, h('h2', null, ico('chat'), '日常用語', addBtn('phrase', '日常用語')),
       ph.length ? h('table', { class: 'phrases' }, h('tbody', null, ph.map(({ r }, i) => h('tr', state.edit ? { class: 'phrase-edit' } : { class: 'tap', onclick: (e) => { if (!e.target.closest('a') && !String(getSelection())) openPhraseCard(ph.map((x) => x.r), i); } },
         h('td', { translate: 'no' }, field(ref('日常用語', r, 0), { noLink: true, placeholder: '日文' }),
