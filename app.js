@@ -3153,6 +3153,26 @@ if (window.visualViewport) {
   });
 }
 
+/* 手機在頁面上打字時收起分頁列（styles.css 的 body.typing）。Android 收鍵盤後游標還留在欄位裡，所以也看鍵盤是不是真的開著 */
+{
+  const vv = window.visualViewport, seen = () => (vv ? vv.height * vv.scale : innerHeight), full = {};
+  const isText = (el) => !!el?.matches?.('textarea, input:not([type=checkbox], [type=radio], [type=date], [type=file], [type=button])') && !el.readOnly;
+  let timer;
+  const check = () => {
+    full[innerWidth] = Math.max(full[innerWidth] || 0, seen());
+    document.body.classList.toggle('typing', isText(document.activeElement) && full[innerWidth] - seen() > 150);
+  };
+  const later = (ms) => { clearTimeout(timer); timer = setTimeout(check, ms); };
+  check();
+  document.addEventListener('focusin', (e) => {
+    if (!isText(e.target) || !matchMedia('(pointer: coarse)').matches) return;
+    document.body.classList.add('typing'); // 鍵盤升起前就先收，不會閃一下
+    later(900);
+  });
+  document.addEventListener('focusout', () => later(150));
+  vv?.addEventListener('resize', () => later(150));
+}
+
 /* ---------- 頁面：行李 ---------- */
 
 /* 出發前檢查清單：行李的一個分類（名字有「出發前」），依目的地國家給建議項目

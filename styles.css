@@ -707,8 +707,10 @@ body:has(.sheet-backdrop, .ui-dialog)::after { content: ""; position: absolute; 
 body:has(.ui-dialog)::after { z-index: 59; }
 html:has(.sheet-backdrop, .ui-dialog) { background: #8b959f; }
 html:has(.theme-pixel :is(.sheet-backdrop, .ui-dialog)) { background: #04041c; }
-/* 打字時先收起分頁列和「＋」，不然會浮在畫面中間 */
-@media (max-width: 899px) { body:has(.sheet-backdrop, .ui-dialog input, .ui-dialog textarea) :is(.tabs, .fab) { visibility: hidden; } }
+/* 打字時（body.typing，app.js）先收起分頁列和「＋」，不然會浮在鍵盤上面、蓋住內容 */
+@media (max-width: 899px) { body:is(.typing, :has(.sheet-backdrop, .ui-dialog input, .ui-dialog textarea)) :is(.tabs, .fab) { visibility: hidden; } }
+/* 輸入框的字小於 16px 時，iOS 點下去會把整頁放大，右邊的東西被切掉、打完也不會縮回來：手機、平板一律 16px 以上 */
+@media (pointer: coarse), (max-width: 899px) { input:not([type="checkbox"], .big), select, textarea { font-size: 16px !important; } }
 .ui-dialog-box h3 { margin: 0; font-size: 1.05rem; color: var(--navy); }
 .ui-dialog-box p { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
 .ui-dialog-box .in { width: 100%; font-size: 1rem; padding: 9px 10px; }
