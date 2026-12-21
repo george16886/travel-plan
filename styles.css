@@ -494,7 +494,7 @@ body:has(.fab) { padding-bottom: calc(146px + var(--safe-b)); }
   @media (min-width: 900px) { body { padding-bottom: 96px; } }
 }
 .sheet-backdrop {
-  position: fixed; inset: 0; z-index: 40; background: rgba(15, 39, 64, 0.45);
+  position: fixed; inset: 0; z-index: 40;
   display: flex; align-items: flex-end; justify-content: center; animation: fade 0.15s ease-out;
 }
 /* iOS 鍵盤彈出時 position:fixed 還是貼著整個畫面底部，表單會被鍵盤擋住：app.js 用 visualViewport 算出鍵盤高度（--kb）和看得到的高度（--vvh），表單改貼在鍵盤上面 */
@@ -693,17 +693,21 @@ h2 > .ico { width: 1.5em; height: 1.5em; vertical-align: -0.38em; }
 .plan-add { display: flex; flex-direction: column; gap: 10px; }
 
 /* ---------- 網頁自己的對話框（取代瀏覽器的 prompt / confirm） ---------- */
-.ui-dialog { position: fixed; inset: 0; z-index: 60; background: rgba(15, 30, 50, 0.45); display: flex; align-items: center; justify-content: center;
+.ui-dialog { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
   padding: 20px; animation: ui-fade 0.15s ease-out; }
 .ui-dialog-box { background: #fff; border-radius: 18px; padding: 18px 18px 14px; width: min(400px, 100%); box-shadow: 0 12px 40px rgba(10, 30, 55, 0.3);
   display: flex; flex-direction: column; gap: 10px; animation: ui-pop 0.18s ease-out;
   max-height: 100%; overflow-y: auto; } /* 欄位多、螢幕小或鍵盤打開時可以捲動 */
 /* 鍵盤打開時：對話框放在鍵盤上面看得到的範圍中間 */
 .ui-dialog { padding-top: calc(20px + var(--vvt, 0px)); padding-bottom: calc(20px + var(--kb, 0px)); }
-/* iOS 打開鍵盤會把整個畫面往上推，底部分頁列浮到中間、下面露出沒變暗的網頁：變暗的範圍往外延伸，打字時先收起分頁列和「＋」 */
-.ui-dialog { box-shadow: 0 0 0 100vmax rgba(15, 30, 50, 0.45); }
-.sheet-backdrop { box-shadow: 0 0 0 100vmax rgba(15, 39, 64, 0.45); }
-.theme-pixel .ui-dialog, .theme-pixel .sheet-backdrop { box-shadow: 0 0 0 100vmax rgba(0, 0, 20, 0.75); }
+/* 變暗的那層鋪滿整個網頁（body::after），不跟著螢幕定位：iOS 打開鍵盤會把畫面往上推，position:fixed 的東西跟著移走，用它變暗的話下面會露出一塊亮的。
+   網頁盡頭再往下露出來的地方由 html 的底色補上 */
+body:has(.sheet-backdrop, .ui-dialog) { position: relative; min-height: 100vh; box-sizing: border-box; }
+body:has(.sheet-backdrop, .ui-dialog)::after { content: ""; position: absolute; inset: 0; z-index: 39; background: var(--dim, rgba(15, 30, 50, 0.45)); animation: ui-fade 0.15s ease-out; }
+body:has(.ui-dialog)::after { z-index: 59; }
+html:has(.sheet-backdrop, .ui-dialog) { background: #8b959f; }
+html:has(.theme-pixel :is(.sheet-backdrop, .ui-dialog)) { background: #04041c; }
+/* 打字時先收起分頁列和「＋」，不然會浮在畫面中間 */
 @media (max-width: 899px) { body:has(.sheet-backdrop, .ui-dialog input, .ui-dialog textarea) :is(.tabs, .fab) { visibility: hidden; } }
 .ui-dialog-box h3 { margin: 0; font-size: 1.05rem; color: var(--navy); }
 .ui-dialog-box p { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
