@@ -109,13 +109,12 @@ body.editing #editBtn { background: linear-gradient(160deg, #fff8dc, #ffe7a3); b
   background: #fff6d8; color: #6b5300; padding: 8px 16px; font-size: 0.9rem;
   border-bottom: 1px solid #f1df9c;
 }
-.edit-bar .save-state { margin-left: auto; font-weight: 600; }
+.edit-bar button { margin-left: auto; }
 .eb-short { display: none; }
 @media (max-width: 899px) {
   .edit-bar { flex-wrap: nowrap; font-size: 0.85rem; padding-left: 12px; }
   .eb-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .eb-long { display: none; } .eb-short { display: inline; }
-  .edit-bar .save-state { white-space: nowrap; font-size: 0.78rem; }
   .edit-bar button { flex: 0 0 auto; }
 }
 /* 編輯中：右上角的重新整理／編輯圓鈕先藏起來（編輯時不會自動更新，筆的功能由「完成」取代），「完成」放在編輯列最右邊 */
@@ -237,6 +236,13 @@ main { max-width: 1100px; margin: 0 auto; padding: 14px 14px 80px; }
 .swipe-done { display: flex; align-items: center; padding: 0 16px; font-weight: 700; color: #fff; background: #8fa3b5; flex: 1; transition: background 0.15s; }
 .swipe-row.armed .swipe-done { background: var(--good); }
 .swipe-del { border: 0; width: 92px; flex: 0 0 auto; font-weight: 700; color: #fff; background: #c0392b; display: none; }
+/* 儲存中的小標籤：固定在畫面上方（編輯列下面），打字時跟著看得到的範圍走 */
+#savePill { top: calc(60px + env(safe-area-inset-top, 0px) + var(--vvt, 0px)); bottom: auto; z-index: 45; padding: 8px 16px; pointer-events: none; }
+#savePill:not([hidden]) { display: flex; align-items: center; gap: 8px; }
+@media (min-width: 900px) { #savePill { top: 106px; } }
+.spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: pill-spin 0.8s linear infinite; }
+@keyframes pill-spin { to { transform: rotate(360deg); } }
+@media print { #savePill { display: none !important; } }
 .swipe-row[data-dir='l'] .swipe-done { display: none; }
 .swipe-row[data-dir='l'] .swipe-del { display: block; margin-left: auto; }
 .toast:has(.toast-undo) { width: max-content; display: flex; align-items: center; gap: 14px; padding-right: 8px; }
