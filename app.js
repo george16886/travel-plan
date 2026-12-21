@@ -3912,13 +3912,63 @@ function render() {
 
 document.getElementById('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (!b) return;
-  state.view = b.dataset.view;
+  if (b) goTab(b.dataset.view);
+});
+function goTab(view) {
+  state.view = view;
   if (state.expenseOpen || state.addPlace || state.driver || state.addOpen) { state.expenseOpen = false; state.addPlace = null; state.driver = null; state.addOpen = null; document.body.classList.remove('sheet-open'); }
   history.replaceState(null, '', '#' + state.view);
   render();
   window.scrollTo({ top: 0 });
-});
+}
+/* 手機左右滑換分頁：往左滑到下一頁，往右滑回上一頁。
+ * 自己會左右滑的東西（行程項目的打勾／刪除、日期列、地圖、表格）、輸入框、彈出的表單和編輯模式都不算；螢幕邊緣留給手機的返回手勢 */
+(() => {
+  const app = document.getElementById('app'), EDGE = 24;
+  const SKIP = 'input, textarea, select, .swipe-row, .leaflet-container, .day-map, .sheet-backdrop, .driver, .filter-mini-wrap';
+  let s = null;
+  const shift = (x) => app.style.setProperty('--sx', x + 'px');
+  const settle = () => { app.classList.add('sliding'); shift(0); clearTimeout(settle._t); settle._t = setTimeout(() => app.classList.remove('sliding', 'swiping-tab'), 240); };
+  const canScrollX = (el) => { for (; el && el !== app; el = el.parentElement) if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true; return false; };
+  const cancel = () => { if (s?.lock) settle(); s = null; };
+  app.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) return cancel();
+    if (app.classList.contains('swiping-tab')) settle(); // 上次滑到一半畫面剛好重畫，沒收到放開
+    const t = e.touches[0];
+    if (state.edit || t.clientX < EDGE || t.clientX > innerWidth - EDGE || (window.visualViewport?.scale || 1) > 1.05 || document.body.classList.contains('typing')
+      || document.body.classList.contains('sheet-open') || e.target.closest(SKIP) || canScrollX(e.target)) return (s = null);
+    s = { x: t.clientX, y: t.clientY, t: e.timeStamp, dx: 0, lock: false };
+  }, { passive: true });
+  app.addEventListener('touchmove', (e) => {
+    if (!s) return;
+    const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+    if (!s.lock) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) * 1.8 > Math.abs(dx) || document.querySelector('.lifted')) return (s = null); // 在上下捲動，或長按拖卡片
+      if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+      if (!e.cancelable) return (s = null);
+      s.lock = true;
+      app.classList.remove('sliding'); app.classList.add('swiping-tab');
+    }
+    if (e.cancelable) e.preventDefault(); // 換頁時不要同時上下捲
+    s.dx = dx;
+    shift(Math.round(nextTab(dx) ? dx * 0.6 : dx * 0.15)); // 第一頁、最後一頁再滑：只動一點點
+  }, { passive: false });
+  const nextTab = (dx) => {
+    const all = [...document.querySelectorAll('#tabs button')].map((b) => b.dataset.view);
+    return all[all.indexOf(state.view) + (dx < 0 ? 1 : -1)];
+  };
+  app.addEventListener('touchend', (e) => {
+    if (!s?.lock) return (s = null);
+    const { dx, t } = s, to = nextTab(dx), fast = Math.abs(dx) / Math.max(1, e.timeStamp - t) > 0.5;
+    s = null;
+    if (!to || Math.abs(dx) < (fast ? 40 : 90)) return settle();
+    goTab(to);
+    shift(dx < 0 ? 70 : -70); // 新的一頁從滑過來的那一邊進來
+    void app.offsetWidth;
+    settle();
+  });
+  app.addEventListener('touchcancel', cancel);
+})();
 document.getElementById('editBtn').addEventListener('click', () => setEdit(!state.edit));
 document.getElementById('editDone').addEventListener('click', () => setEdit(false));
 document.getElementById('refreshBtn').addEventListener('click', () => {

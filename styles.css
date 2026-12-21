@@ -318,6 +318,11 @@ h2 .saving-tag { margin-left: 8px; }
 
 /* 美食景點 */
 .filters { position: sticky; top: 0; z-index: 5; }
+/* 左右滑換分頁：內容跟著手指動；右下角按鈕和上面的小條是固定的，不跟著移 */
+#app.swiping-tab { overflow-x: clip; }
+#app.swiping-tab > :not(.fab, .filter-mini-wrap) { transform: translateX(var(--sx, 0)); }
+#app.sliding > :not(.fab, .filter-mini-wrap) { transition: transform 0.22s ease-out; }
+@media (prefers-reduced-motion: reduce) { #app.swiping-tab > * { transform: none !important; } }
 /* 其他分頁的小條按下去：日期、分類一次列出來 */
 .mini-panel { flex-wrap: wrap; gap: 8px; margin: 8px 0 0; padding: 12px; max-height: 60vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(10, 30, 55, 0.25); }
 .mini-panel .tag { padding: 7px 14px; }
