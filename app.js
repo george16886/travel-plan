@@ -3141,6 +3141,7 @@ if (window.visualViewport) {
   const syncKb = () => {
     root.setProperty('--kb', Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + 'px');
     root.setProperty('--vvh', Math.round(vv.height) + 'px');
+    root.setProperty('--vvt', Math.max(0, Math.round(vv.offsetTop)) + 'px'); // iOS 會把畫面往上推：看得到的範圍從這裡開始
   };
   vv.addEventListener('resize', syncKb);
   vv.addEventListener('scroll', syncKb);
