@@ -2646,6 +2646,32 @@ function showOnMap(p) {
   m.openPopup();
 }
 
+/* 手機的篩選卡片：不再整張黏在畫面上方（會佔掉三分之一），滑過去後縮成一小條。
+ * 展開用 position: sticky，卡片在頁面上佔的位置不變，下面的清單不會跳 */
+const FILTERS = {
+  y: 0,
+  sync() {
+    const el = document.querySelector('.filters'), c = document.body.classList;
+    // 看下一個東西的位置：篩選卡片展開時自己是黏著的，量不準
+    const past = !!el && narrow.matches && el.nextElementSibling.getBoundingClientRect().top < 110;
+    c.toggle('filters-past', past);
+    if (!past || (Math.abs(scrollY - this.y) > 60 && !el.contains(document.activeElement))) c.remove('filters-open');
+  },
+  open() { this.y = scrollY; document.body.classList.add('filters-open'); },
+};
+window.addEventListener('scroll', () => FILTERS.sync(), { passive: true });
+document.addEventListener('click', (e) => { if (e.target.isConnected && !e.target.closest('.filters, .filter-mini')) document.body.classList.remove('filters-open'); });
+/** 換了篩選條件：重畫；清單已經滑到中間的話回到最前面，從第一個結果看起 */
+function refilter() {
+  const back = document.body.classList.contains('filters-past');
+  render();
+  if (!back) return;
+  document.body.classList.remove('filters-open');
+  const gap = parseFloat(getComputedStyle(document.querySelector('.filter-mini-wrap')).top) || 0;
+  window.scrollTo(0, document.querySelector('.filters').getBoundingClientRect().top + scrollY - gap);
+  FILTERS.sync();
+}
+
 function renderPlaces() {
   const { list, groups } = parsePlaces();
   const F = state.placeFilter;
@@ -2664,8 +2690,8 @@ function renderPlaces() {
   if (sel) shown.sort((a, b) => plannedOn(b, sel) - plannedOn(a, sel));
 
   const search = h('input', { class: 'search', type: 'search', placeholder: '搜尋名稱、地址…', value: F.q });
-  search.addEventListener('input', () => { F.q = search.value; const pos = search.selectionStart; render(); const s = document.querySelector('.search'); s.focus(); s.setSelectionRange(pos, pos); });
-  const chip = (key, v, label) => h('button', { class: 'tag' + (F[key] === v ? ' active' : ''), onclick: () => { F[key] = v; render(); } }, label);
+  search.addEventListener('input', () => { F.q = search.value; const pos = search.selectionStart; refilter(); const s = document.querySelector('.search'); s.focus({ preventScroll: true }); s.setSelectionRange(pos, pos); });
+  const chip = (key, v, label) => h('button', { class: 'tag' + (F[key] === v ? ' active' : ''), onclick: () => { F[key] = v; refilter(); } }, label);
 
   // 長按拖曳：同一個分類裡上下換順序（整列搬，寫回試算表）；有搜尋或篩日期、地區時畫面順序不是試算表的順序，不能拖
   const canSort = !state.edit && !q && F.region === 'all' && !sel;
@@ -2681,15 +2707,20 @@ function renderPlaces() {
     });
     return el;
   };
-  const dayChip = (v, label, extra) => h('button', { class: 'tag' + (F.day === v ? ' active' : ''), onclick: () => { F.day = v; render(); } }, label, extra);
+  const dayChip = (v, label, extra) => h('button', { class: 'tag' + (F.day === v ? ' active' : ''), onclick: () => { F.day = v; refilter(); } }, label, extra);
   const dayRow = h('div', { class: 'tags day-tags' }, dayChip('all', '📅 所有日期'),
     days.map((d) => dayChip(d.c, `${md(d.date)} ${WEEK[d.date.getDay()]}`, d.region?.v ? h('small', null, ' ' + shortRegion(d.region.v)) : null)));
   keepChips(dayRow, '.day-tags', F.day);
+  const kindName = { all: '', 吃: '美食' }[F.kind] ?? F.kind;
+  const picked = [F.q && `「${F.q}」`, sel && `${md(sel.date)} ${WEEK[sel.date.getDay()]}`, kindName, F.region === 'all' ? '' : F.region].filter(Boolean).join('・');
   return [
+    // 手機往下滑過篩選卡片後，只留這一小條；按了才把整張篩選叫回來（FILTERS）
+    h('div', { class: 'filter-mini-wrap' }, h('button', { class: 'card filter-mini', onclick: () => FILTERS.open() },
+      h('span', { class: 'fm-text' }, '🔍 ' + (picked || '搜尋、篩選')), h('small', { class: 'muted' }, `${shown.length} 個 ▾`))),
     h('div', { class: 'filters card' },
       search,
       dayRow,
-      sel ? h('label', { class: 'only-planned' }, h('input', { type: 'checkbox', checked: F.onlyPlanned, onchange: (e) => { F.onlyPlanned = e.target.checked; render(); } }),
+      sel ? h('label', { class: 'only-planned' }, h('input', { type: 'checkbox', checked: F.onlyPlanned, onchange: (e) => { F.onlyPlanned = e.target.checked; refilter(); } }),
         ` 只看已排入 ${md(sel.date)} 行程的`) : null,
       h('div', { class: 'tags' }, chip('kind', 'all', '全部'), chip('kind', '吃', [ico('onigiri'), '美食']), chip('kind', '景點', [ico('mountain'), '景點']), cats.map((c) => chip('kind', c, c))),
       regions.length > 1 ? h('div', { class: 'tags' }, chip('region', 'all', '所有地區'), regions.map((r) => chip('region', r, r))) : null),
@@ -3852,6 +3883,7 @@ function render() {
   themePop(document.getElementById('app'));
   window.scrollTo(0, y);
   state.afterRender.splice(0).forEach((fn) => fn());
+  FILTERS.sync();
 }
 
 /* ---------- 啟動 ---------- */

@@ -112,7 +112,7 @@ body.editing #editBtn { background: linear-gradient(160deg, #fff8dc, #ffe7a3); b
 .edit-bar button { margin-left: auto; }
 .eb-short { display: none; }
 @media (max-width: 899px) {
-  .edit-bar { flex-wrap: nowrap; font-size: 0.85rem; padding-left: 12px; }
+  .edit-bar { top: env(safe-area-inset-top, 0px); flex-wrap: nowrap; font-size: 0.85rem; padding-left: 12px; }
   .eb-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .eb-long { display: none; } .eb-short { display: inline; }
   .edit-bar button { flex: 0 0 auto; }
@@ -131,8 +131,13 @@ body.editing .hero-actions { display: none; }
   body.scrolled .hero-actions .icon-btn { width: 38px; height: 38px; border-color: var(--ice-2); box-shadow: none; }
   body.scrolled .hero-actions .icon-btn svg { width: 22px; height: 22px; }
   body.scrolled.bar-hide .hero-actions { transform: translateY(-110%); }
-  .filters { transition: top 0.2s ease; }
-  body.scrolled:not(.bar-hide):not(.editing) .filters { top: calc(51px + env(safe-area-inset-top, 0px)); }
+  /* 篩選卡片滑過去後縮成一小條；按下去展開（app.js 的 FILTERS） */
+  .filter-mini-wrap { position: sticky; top: calc(6px + env(safe-area-inset-top, 0px)); height: 0; z-index: 6; transition: top 0.2s ease; }
+  body.filters-past:not(.filters-open) .filter-mini { display: flex; }
+  body:not(.filters-open) .filters { position: static; }
+  body.filters-open .filters { position: sticky; top: calc(6px + env(safe-area-inset-top, 0px)); max-height: calc(100vh - 150px); overflow-y: auto; }
+  body.scrolled:not(.bar-hide):not(.editing):is(.filters-open, .filters-past) :is(body.filters-open .filters, .filter-mini-wrap) { top: calc(57px + env(safe-area-inset-top, 0px)); }
+  body.editing :is(body.filters-open .filters, .filter-mini-wrap) { top: calc(60px + env(safe-area-inset-top, 0px)); }
 }
 .edit-bar { min-height: 52px; }
 .edit-bar button { border: 0; background: #6b5300; color: #fff; border-radius: 999px; padding: 7px 18px; font-weight: 700; font-size: 0.92rem;
@@ -312,6 +317,11 @@ h2 .saving-tag { margin-left: 8px; }
 
 /* 美食景點 */
 .filters { position: sticky; top: 0; z-index: 5; }
+.filter-mini { display: none; }
+@media (min-width: 900px) { .filter-mini-wrap { display: none; } }
+.filter-mini { width: 100%; margin: 0; padding: 9px 14px; align-items: center; justify-content: space-between; gap: 10px; text-align: left; font-weight: 600; }
+.fm-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.filter-mini small { white-space: nowrap; }
 @media (min-width: 900px) { .filters { top: 52px; } body.editing .filters { top: 92px; } }
 .search { width: 100%; border: 1px solid var(--ice-2); border-radius: 10px; padding: 10px 12px; background: var(--ice); }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
