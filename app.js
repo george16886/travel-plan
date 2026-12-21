@@ -3914,12 +3914,15 @@ document.getElementById('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b) goTab(b.dataset.view);
 });
+const tabY = {}; // 每個分頁滑到哪裡（關掉網頁就重來）
 function goTab(view) {
+  const same = view === state.view; // 再點一次目前的分頁：回到最上面
+  tabY[state.view] = window.scrollY;
   state.view = view;
   if (state.expenseOpen || state.addPlace || state.driver || state.addOpen) { state.expenseOpen = false; state.addPlace = null; state.driver = null; state.addOpen = null; document.body.classList.remove('sheet-open'); }
   history.replaceState(null, '', '#' + state.view);
   render();
-  window.scrollTo({ top: 0 });
+  window.scrollTo(0, same ? 0 : tabY[view] || 0);
 }
 /* 手機左右滑換分頁：往左滑到下一頁，往右滑回上一頁。
  * 自己會左右滑的東西（行程項目的打勾／刪除、日期列、地圖、表格）、輸入框、彈出的表單和編輯模式都不算；螢幕邊緣留給手機的返回手勢 */
