@@ -329,7 +329,10 @@ h2 .saving-tag { margin-left: 8px; }
 .jump-to { scroll-margin-top: calc(116px + env(safe-area-inset-top, 0px)); }
 .filter-mini, .mini-panel { display: none; }
 @media (min-width: 900px) { .filter-mini-wrap { display: none; } }
-.filter-mini { width: 100%; margin: 0; padding: 9px 14px; align-items: center; justify-content: space-between; gap: 10px; text-align: left; font-weight: 600; }
+.filter-mini { width: 100%; margin: 0; padding: 11px 14px; align-items: center; justify-content: space-between; gap: 10px; text-align: left; font-weight: 700; font-size: 1.02rem; }
+/* 深色底白字，跟下面的卡片分得開；右邊是黃底的按鈕樣子，看得出來可以按 */
+body .card.filter-mini { background: var(--mini-bg, var(--navy)); color: var(--mini-text, #fff); box-shadow: 0 6px 20px rgba(10, 30, 55, 0.35); }
+body .card.filter-mini small { flex: 0 0 auto; background: var(--mini-tag, #ffd866); color: var(--mini-tag-text, #3a2c00); border-radius: 999px; padding: 3px 11px; font-size: 0.8rem; font-weight: 700; }
 .fm-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .filter-mini small { white-space: nowrap; }
 @media (min-width: 900px) { .filters { top: 52px; } body.editing .filters { top: 92px; } }
