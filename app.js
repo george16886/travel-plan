@@ -3941,8 +3941,15 @@ function goTab(view) {
     if (state.edit || t.clientX < EDGE || t.clientX > innerWidth - EDGE || (window.visualViewport?.scale || 1) > 1.05 || document.body.classList.contains('typing')
       || document.body.classList.contains('sheet-open') || e.target.closest(SKIP) || canScrollX(e.target)) return (s = null);
     s = { x: t.clientX, y: t.clientY, t: e.timeStamp, dx: 0, lock: false };
+    // 滑到一半畫面剛好重畫（例如自動更新）：手指按著的東西已經不在頁面上，後面的觸控只會送到它那裡，要轉接過來（照 JoTrip 1fcbec8）
+    const el = e.target, on = { touchmove: move, touchend: end, touchcancel: cancel };
+    const relay = (ev) => {
+      if (!app.contains(el)) on[ev.type](ev);
+      if (ev.type !== 'touchmove') for (const k in on) el.removeEventListener(k, relay);
+    };
+    for (const k in on) el.addEventListener(k, relay, { passive: false });
   }, { passive: true });
-  app.addEventListener('touchmove', (e) => {
+  const move = (e) => {
     if (!s) return;
     const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
     if (!s.lock) {
@@ -3955,12 +3962,12 @@ function goTab(view) {
     if (e.cancelable) e.preventDefault(); // 換頁時不要同時上下捲
     s.dx = dx;
     shift(Math.round(nextTab(dx) ? dx * 0.6 : dx * 0.15)); // 第一頁、最後一頁再滑：只動一點點
-  }, { passive: false });
+  };
   const nextTab = (dx) => {
     const all = [...document.querySelectorAll('#tabs button')].map((b) => b.dataset.view);
     return all[all.indexOf(state.view) + (dx < 0 ? 1 : -1)];
   };
-  app.addEventListener('touchend', (e) => {
+  const end = (e) => {
     if (!s?.lock) return (s = null);
     const { dx, t } = s, to = nextTab(dx), fast = Math.abs(dx) / Math.max(1, e.timeStamp - t) > 0.5;
     s = null;
@@ -3969,7 +3976,9 @@ function goTab(view) {
     shift(dx < 0 ? 70 : -70); // 新的一頁從滑過來的那一邊進來
     void app.offsetWidth;
     settle();
-  });
+  };
+  app.addEventListener('touchmove', move, { passive: false });
+  app.addEventListener('touchend', end);
   app.addEventListener('touchcancel', cancel);
 })();
 document.getElementById('editBtn').addEventListener('click', () => setEdit(!state.edit));
