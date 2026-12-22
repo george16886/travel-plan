@@ -1831,12 +1831,38 @@ function renderPlan() {
 
   const go = (c) => () => { state.day = c; render(); jumpTo(document.querySelector('.day-chips')); };
   const dayBtns = days.map((x) => [`${md(x.date)} ${WEEK[x.date.getDay()]}`, go(x.c), state.day === x.c]);
-  // 總覽：小條直接是一排日期按鈕；每一天：主題、天氣，按了可以換日期
-  if (state.day === 'all') return [miniBar('', '', dayBtns), chips, renderOverview(P)];
+  // 總覽：現在最需要知道的一句話（出發前倒數、旅行中今天在哪、回來後玩完了），按了跳到航班、住宿…；每一天：主題、天氣，按了可以換日期
+  if (state.day === 'all') return [overviewMini(P), chips, renderOverview(P)];
   const d = days.find((x) => x.c === state.day) || days[0];
   const idx = days.indexOf(d), w = weatherFor(d), theme = stripDone(d.theme?.v || '');
   const text = [`📅 ${md(d.date)} ${WEEK[d.date.getDay()]}`, theme ? `${themeIcon(theme)} ${theme}` : d.region?.v ? chipCity(d.region.v) : ''].filter(Boolean).join('・');
   return [miniBar([text, w ? h('span', { class: 'mini-wx' }, wIco(w.code), ` ${Math.round(w.min)}°/${Math.round(w.max)}°`) : null], '換日期', [['總覽', go('all')], ...dayBtns]), chips, renderDay(d, idx, P)];
+}
+
+function overviewMini(P) {
+  const { days } = P;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const first = days[0].date, lastD = days.at(-1).date;
+  const left = Math.round((first - today) / 864e5);
+  const td = days.find((d) => sameDay(d.date, today));
+  const range = `${md(first)}–${md(lastD)}`;
+  let text = `📅 ${range}・${days.length} 天`, wx = null;
+  if (left > 0) text = `📅 倒數 ${left} 天・${range}・${days.length} 天`; // 手機放不下時截掉後面，倒數最重要放前面
+  else if (today > lastD) text = `✓ ${days.length} 天玩完了・${range}`;
+  else if (td) {
+    const w = weatherFor(td), theme = stripDone(td.theme?.v || '');
+    text = [`📍 今天 Day ${days.indexOf(td) + 1}`, td.region?.v ? chipCity(td.region.v) : theme ? `${themeIcon(theme)} ${theme}` : ''].filter(Boolean).join('・');
+    if (w) wx = h('span', { class: 'mini-wx' }, wIco(w.code), ` ${Math.round(w.min)}°/${Math.round(w.max)}°`);
+  } else text = `📍 旅途第 ${Math.round((today - first) / 864e5) + 1} 天・${range}`;
+  const card = (k) => () => jumpTo(document.querySelector(`.overview [data-card="${k}"]`));
+  const has = (k) => () => document.querySelector(`.overview [data-card="${k}"]`);
+  // 跳到哪些卡片要等畫好才知道有沒有（沒有航班、住宿就不列）；先全部列，畫完把沒有的藏起來
+  state.afterRender.push(() => document.querySelectorAll('.mini-panel [data-to]').forEach((b) => { b.hidden = !has(b.dataset.to)(); }));
+  const J = [td && ['📍 今天', () => { state.day = td.c; render(); jumpTo(document.querySelector('.day-chips')); }],
+    ...[['✈️ 航班', 'flights'], ['🏠 住宿', 'stays'], ['🚃 交通', 'transport'], ['📅 每日行程', 'days'], ['🗺️ 大地圖', 'map']].map(([l, k]) => [l, card(k), false, k])].filter(Boolean);
+  const bar = miniBar([text, wx], '跳到', J);
+  bar.querySelectorAll('.mini-panel button').forEach((b, i) => { if (J[i][3]) b.dataset.to = J[i][3]; });
+  return bar;
 }
 
 /** 重畫後日期列會回到最左邊：換了一天就把選中的那天捲到中間，同一天（例如自動更新）就留在原本的位置 */
@@ -2669,11 +2695,6 @@ const FILTERS = {
 };
 /** 其他分頁的小條：寫出現在看的是什麼，按下去可以跳到別的日期、分類。jumps：[名稱, 要跳去的卡片或要做的事, 是不是現在這個] */
 function miniBar(text, side, jumps) {
-  if (!side) { // 沒有「▾」：選項直接排在小條裡，左右滑著選（行程總覽的日期）
-    const row = h('div', { class: 'card filter-mini jump mini-row' }, jumps.filter(Boolean).map(([label, to, on]) =>
-      h('button', { class: 'tag' + (on ? ' active' : ''), onclick: to }, label)));
-    return h('div', { class: 'filter-mini-wrap' }, row);
-  }
   return h('div', { class: 'filter-mini-wrap' },
     h('button', { class: 'card filter-mini jump', onclick: () => FILTERS.open() }, h('span', { class: 'fm-text' }, [text].flat()[0]), [text].flat()[1], h('small', { class: 'muted' }, side + ' ▾')),
     h('div', { class: 'card mini-panel' }, jumps.filter(Boolean).map(([label, to, on]) =>
