@@ -142,9 +142,9 @@ body:not(.filters-open) .filters { position: static; }
 body.filters-open .filters { position: sticky; z-index: 5; top: calc(6px + env(safe-area-inset-top, 0px)); max-height: calc(100vh - 150px); overflow-y: auto; }
 @media (min-width: 900px) { /* 電腦版上面有分頁列（編輯時還有編輯列），停在它們下面 */
   :is(.filter-mini-wrap, body.filters-open .filters) { top: 60px; }
-  body.editing :is(.filter-mini-wrap, body.filters-open .filters) { top: 100px; }
+  body.editing :is(.filter-mini-wrap, body.filters-open .filters) { top: 112px; }
   .jump-to { scroll-margin-top: 120px; }
-  body.editing .jump-to { scroll-margin-top: 160px; }
+  body.editing .jump-to { scroll-margin-top: 172px; }
   .mini-panel { max-width: 760px; }
 }
 .edit-bar { min-height: 52px; }
