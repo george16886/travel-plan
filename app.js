@@ -1830,12 +1830,13 @@ function renderPlan() {
   keepChips(chips, '.day-chips', state.day);
 
   const go = (c) => () => { state.day = c; render(); jumpTo(document.querySelector('.day-chips')); };
-  const mini = (text) => miniBar('📅 ' + text, '換日期', [['總覽', go('all'), state.day === 'all'],
-    ...days.map((x) => [`${md(x.date)} ${WEEK[x.date.getDay()]}`, go(x.c), state.day === x.c])]);
-  if (state.day === 'all') return [mini('總覽'), chips, renderOverview(P)];
+  const dayBtns = days.map((x) => [`${md(x.date)} ${WEEK[x.date.getDay()]}`, go(x.c), state.day === x.c]);
+  // 總覽：小條直接是一排日期按鈕；每一天：主題、天氣，按了可以換日期
+  if (state.day === 'all') return [miniBar('', '', dayBtns), chips, renderOverview(P)];
   const d = days.find((x) => x.c === state.day) || days[0];
-  const idx = days.indexOf(d);
-  return [mini([`${md(d.date)} ${WEEK[d.date.getDay()]}`, d.region?.v ? shortRegion(d.region.v) : ''].filter(Boolean).join('・')), chips, renderDay(d, idx, P)];
+  const idx = days.indexOf(d), w = weatherFor(d), theme = stripDone(d.theme?.v || '');
+  const text = [`📅 ${md(d.date)} ${WEEK[d.date.getDay()]}`, theme ? `${themeIcon(theme)} ${theme}` : d.region?.v ? chipCity(d.region.v) : ''].filter(Boolean).join('・');
+  return [miniBar([text, w ? h('span', { class: 'mini-wx' }, wIco(w.code), ` ${Math.round(w.min)}°/${Math.round(w.max)}°`) : null], '換日期', [['總覽', go('all')], ...dayBtns]), chips, renderDay(d, idx, P)];
 }
 
 /** 重畫後日期列會回到最左邊：換了一天就把選中的那天捲到中間，同一天（例如自動更新）就留在原本的位置 */
@@ -2668,8 +2669,13 @@ const FILTERS = {
 };
 /** 其他分頁的小條：寫出現在看的是什麼，按下去可以跳到別的日期、分類。jumps：[名稱, 要跳去的卡片或要做的事, 是不是現在這個] */
 function miniBar(text, side, jumps) {
+  if (!side) { // 沒有「▾」：選項直接排在小條裡，左右滑著選（行程總覽的日期）
+    const row = h('div', { class: 'card filter-mini jump mini-row' }, jumps.filter(Boolean).map(([label, to, on]) =>
+      h('button', { class: 'tag' + (on ? ' active' : ''), onclick: to }, label)));
+    return h('div', { class: 'filter-mini-wrap' }, row);
+  }
   return h('div', { class: 'filter-mini-wrap' },
-    h('button', { class: 'card filter-mini jump', onclick: () => FILTERS.open() }, h('span', { class: 'fm-text' }, text), h('small', { class: 'muted' }, side + ' ▾')),
+    h('button', { class: 'card filter-mini jump', onclick: () => FILTERS.open() }, h('span', { class: 'fm-text' }, [text].flat()[0]), [text].flat()[1], h('small', { class: 'muted' }, side + ' ▾')),
     h('div', { class: 'card mini-panel' }, jumps.filter(Boolean).map(([label, to, on]) =>
       h('button', { class: 'tag' + (on ? ' active' : ''), onclick: () => { document.body.classList.remove('filters-open'); if (typeof to === 'function') to(); else jumpTo(to); } }, label))));
 }
@@ -2881,6 +2887,7 @@ function addPlaceForm(groups) {
 
 /* ---------- 頁面：記帳 ---------- */
 
+const LAST_EXP_KEY = 'trip-last-expense'; // 這支手機最後記的一筆（上面小條顯示）
 function renderMoney() {
   const M = parseMoney();
   if (!M.people.length) return [emptyHint('記帳分頁第一列找不到成員名字。')];
@@ -2938,7 +2945,11 @@ function renderMoney() {
   const fab = h('button', { class: 'fab', onclick: () => openExpense(true), 'aria-label': '新增記帳' }, '＋ 記一筆');
   const hint = state.edit && mode === 'date' ? h('p', { class: 'muted edit-hint' }, '💡 切到「🏷️ 依分類」可以改分類名稱') : null;
   const top = sortCards('money', [sortCard('money', 'today', todayCard()), sortCard('money', 'summary', summary), sortCard('money', 'fx', converterCard())]);
-  const mini = miniBar(me >= 0 && Math.abs(bal[me]) >= 1 ? `💰 ${names[me]} ${bal[me] > 0 ? '要收' : '要付'} NT$ ${fmtMoney(Math.abs(bal[me]))}` : `💰 總花費 NT$ ${fmtMoney(M.total)}`, '跳到',
+  // 小條：這支手機最後記的那一筆；找不到（別人記的、已刪掉）就用日期最晚的，同一天取試算表裡最下面的
+  let mine = null;
+  try { const k = JSON.parse(localStorage.getItem(LAST_EXP_KEY) || 'null'); mine = k && M.items.findLast((it) => it.item.v === k.item && Math.round(it.total) === k.total); } catch {}
+  const last = mine || M.items.reduce((a, it) => (!a || (it.d || 0) - (a.d || 0) > 0 || ((it.d || 0) - (a.d || 0) === 0 && it.r > a.r) ? it : a), null);
+  const mini = miniBar(last ? `💰 最新：${last.item.v}・NT$ ${fmtMoney(last.total)}${last.d ? '・' + md(last.d) : ''}` : `💰 總花費 NT$ ${fmtMoney(M.total)}`, '跳到',
     [['結算', summary], ...groups.map((g, i) => [g.title, lists[i]])]);
   return [mini, ...top, h('div', { class: 'list-head' }, h('b', null, ico('coin'), '支出明細'), toggle), hint, ...lists, fab,
     state.expenseOpen ? expenseSheet(addExpenseForm(M, bySec)) : null];
@@ -3080,6 +3091,7 @@ function addExpenseForm(M, secs) {
     const st = splitText(parts, names);
     if (st) cols[M.splitCol + 1] = { v: st };
     const total = fmtMoney(twd());
+    try { localStorage.setItem(LAST_EXP_KEY, JSON.stringify({ item: item.value.trim(), total: Math.round(twd()) })); } catch {}
     insertNow([...headerOpsOnce(M), { op: 'insert', sheet: '記帳', startRow: s.r + 2, endRow: s.end != null ? s.end + 1 : undefined, cols, checkCols: [2] }]);
     toast(`已記一筆 NT$ ${total}`);
     state.expenseOpen = false; document.body.classList.remove('sheet-open');
