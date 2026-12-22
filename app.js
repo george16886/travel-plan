@@ -2887,7 +2887,20 @@ function addPlaceForm(groups) {
 
 /* ---------- 頁面：記帳 ---------- */
 
-const LAST_EXP_KEY = 'trip-last-expense'; // 這支手機最後記的一筆（上面小條顯示）
+/* 試算表沒有記每一筆是什麼時候輸入的：每次拿到資料就比對，新出現的那筆記下這支手機第一次看到的時間。
+ * 誰記的都算（直接在試算表加的也算）；第一次打開網頁時全部當成舊的 */
+const SEEN_KEY = 'trip-expense-seen';
+const expSig = (it) => `${it.item.v}|${it.date.v}`; // 不含金額：改金額不算新的一筆
+function expSeen(items) {
+  let m = null;
+  try { m = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); } catch {}
+  const first = !m, now = Date.now(), out = {};
+  for (const it of items) { const k = expSig(it); out[k] = first ? 0 : m[k] ?? now; }
+  if (first || Object.keys(out).some((k) => !(k in m)) || Object.keys(m).length !== Object.keys(out).length) {
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(out)); } catch {}
+  }
+  return out;
+}
 function renderMoney() {
   const M = parseMoney();
   if (!M.people.length) return [emptyHint('記帳分頁第一列找不到成員名字。')];
@@ -2945,10 +2958,10 @@ function renderMoney() {
   const fab = h('button', { class: 'fab', onclick: () => openExpense(true), 'aria-label': '新增記帳' }, '＋ 記一筆');
   const hint = state.edit && mode === 'date' ? h('p', { class: 'muted edit-hint' }, '💡 切到「🏷️ 依分類」可以改分類名稱') : null;
   const top = sortCards('money', [sortCard('money', 'today', todayCard()), sortCard('money', 'summary', summary), sortCard('money', 'fx', converterCard())]);
-  // 小條：這支手機最後記的那一筆；找不到（別人記的、已刪掉）就用日期最晚的，同一天取試算表裡最下面的
-  let mine = null;
-  try { const k = JSON.parse(localStorage.getItem(LAST_EXP_KEY) || 'null'); mine = k && M.items.findLast((it) => it.item.v === k.item && Math.round(it.total) === k.total); } catch {}
-  const last = mine || M.items.reduce((a, it) => (!a || (it.d || 0) - (a.d || 0) > 0 || ((it.d || 0) - (a.d || 0) === 0 && it.r > a.r) ? it : a), null);
+  // 小條：大家最新輸入的那一筆（這支手機第一次看到它的時間最晚）；分不出來時用日期最晚的，同一天取試算表裡最下面的
+  const seen = expSeen(M.items);
+  const newest = M.items.reduce((a, it) => ((seen[expSig(it)] || 0) > (a ? seen[expSig(a)] || 0 : 0) ? it : a), null);
+  const last = newest || M.items.reduce((a, it) => (!a || (it.d || 0) - (a.d || 0) > 0 || ((it.d || 0) - (a.d || 0) === 0 && it.r > a.r) ? it : a), null);
   const mini = miniBar(last ? `💰 最新：${last.item.v}・NT$ ${fmtMoney(last.total)}${last.d ? '・' + md(last.d) : ''}` : `💰 總花費 NT$ ${fmtMoney(M.total)}`, '跳到',
     [['結算', summary], ...groups.map((g, i) => [g.title, lists[i]])]);
   return [mini, ...top, h('div', { class: 'list-head' }, h('b', null, ico('coin'), '支出明細'), toggle), hint, ...lists, fab,
@@ -3091,7 +3104,6 @@ function addExpenseForm(M, secs) {
     const st = splitText(parts, names);
     if (st) cols[M.splitCol + 1] = { v: st };
     const total = fmtMoney(twd());
-    try { localStorage.setItem(LAST_EXP_KEY, JSON.stringify({ item: item.value.trim(), total: Math.round(twd()) })); } catch {}
     insertNow([...headerOpsOnce(M), { op: 'insert', sheet: '記帳', startRow: s.r + 2, endRow: s.end != null ? s.end + 1 : undefined, cols, checkCols: [2] }]);
     toast(`已記一筆 NT$ ${total}`);
     state.expenseOpen = false; document.body.classList.remove('sheet-open');
