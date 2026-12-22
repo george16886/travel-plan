@@ -529,10 +529,13 @@ function placeOf(region) {
   for (const [k, v] of Object.entries(CFG.PLACES || {})) if (region.includes(k)) return [k, v];
   return null;
 }
-async function loadWeather() {
-  if (loadWeather.busy) return; // 同時只抓一次
-  loadWeather.busy = true;
-  try { await loadWeather_(); } finally { loadWeather.busy = false; }
+/** 同時只抓一輪；抓的時候又被叫（例如剛加了地點），這輪抓完馬上再跑一輪（只抓還沒有或過期的） */
+function loadWeather() {
+  if (loadWeather.busy) { loadWeather.again = true; return loadWeather.busy; }
+  return (loadWeather.busy = loadWeather_().finally(() => {
+    loadWeather.busy = null;
+    if (loadWeather.again) { loadWeather.again = false; loadWeather(); }
+  }));
 }
 async function loadWeather_() {
   const { days } = parsePlan();
@@ -2916,16 +2919,22 @@ function addPlaceForm(groups) {
 /* 試算表沒有記每一筆是什麼時候輸入的：每次拿到資料就比對，新出現的那筆記下這支手機第一次看到的時間。
  * 誰記的都算（直接在試算表加的也算）；第一次打開網頁時全部當成舊的 */
 const SEEN_KEY = 'trip-expense-seen';
-const expSig = (it) => `${it.item.v}|${it.date.v}`; // 不含金額：改金額不算新的一筆
+/** 每一筆的代號：項目|日期|同名同日期第幾筆（同一天第二碗拉麵也算新的一筆）；不含金額，改金額不算新的 */
+function expSigs(items) {
+  const n = {};
+  return items.map((it) => { const k = `${it.item.v}|${it.date.v}`; n[k] = (n[k] || 0) + 1; return k + '|' + n[k]; });
+}
+/** 回傳每一筆第一次看到的時間（跟 items 同順序） */
 function expSeen(items) {
   let m = null;
   try { m = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); } catch {}
-  const first = !m, now = Date.now(), out = {};
-  for (const it of items) { const k = expSig(it); out[k] = first ? 0 : m[k] ?? now; }
+  if (!m || typeof m !== 'object' || Array.isArray(m)) m = null; // 壞掉的當成第一次
+  const first = !m, now = Date.now(), out = {}, sigs = expSigs(items);
+  for (const k of sigs) out[k] = first ? 0 : m[k] ?? now;
   if (first || Object.keys(out).some((k) => !(k in m)) || Object.keys(m).length !== Object.keys(out).length) {
     try { localStorage.setItem(SEEN_KEY, JSON.stringify(out)); } catch {}
   }
-  return out;
+  return sigs.map((k) => out[k] || 0);
 }
 function renderMoney() {
   const M = parseMoney();
@@ -2986,7 +2995,8 @@ function renderMoney() {
   const top = sortCards('money', [sortCard('money', 'today', todayCard()), sortCard('money', 'summary', summary), sortCard('money', 'fx', converterCard())]);
   // 小條：大家最新輸入的那一筆（這支手機第一次看到它的時間最晚）；分不出來時用日期最晚的，同一天取試算表裡最下面的
   const seen = expSeen(M.items);
-  const newest = M.items.reduce((a, it) => ((seen[expSig(it)] || 0) > (a ? seen[expSig(a)] || 0 : 0) ? it : a), null);
+  let newest = null, best = 0;
+  M.items.forEach((it, i) => { if (seen[i] > best) { best = seen[i]; newest = it; } });
   const last = newest || M.items.reduce((a, it) => (!a || (it.d || 0) - (a.d || 0) > 0 || ((it.d || 0) - (a.d || 0) === 0 && it.r > a.r) ? it : a), null);
   const mini = miniBar(last ? `💰 最新：${last.item.v}・NT$ ${fmtMoney(last.total)}${last.d ? '・' + md(last.d) : ''}` : `💰 總花費 NT$ ${fmtMoney(M.total)}`, '跳到',
     [['結算', summary], ...groups.map((g, i) => [g.title, lists[i]])]);
