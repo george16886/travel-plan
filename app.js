@@ -2656,7 +2656,7 @@ const FILTERS = {
   sync() {
     const el = document.querySelector('.filters'), first = document.querySelector('.filter-mini-wrap')?.nextElementSibling, c = document.body.classList;
     let past = false;
-    if (first && narrow.matches) {
+    if (first) {
       // 篩選卡片看下一個東西的位置（展開時自己是黏著的，量不準）；其他分頁：第一張卡片滑過去了，或它很長、已經滑了一段
       const r = (el ? el.nextElementSibling : first).getBoundingClientRect();
       past = el ? r.top < 110 : r.bottom < 90 || r.top < -300;
