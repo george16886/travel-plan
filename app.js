@@ -2058,6 +2058,13 @@ function routeEnds(t) {
   const from = p[0].split(/\s+/).at(-1), to = p.at(-1).split(/\s+/)[0].replace(/[（(].*$/, '');
   return from && to && from !== to ? [from, to] : null;
 }
+/** 合併好幾天的交通（例如「租車 札幌 → 洞爺湖」12/29～1/3）：第二天以後不再寫那段路線，只寫「租車」；
+ * 拿掉路線後什麼都不剩的話照原文 */
+function spanText(g, d) {
+  if (!g?.v || !g.span || g.span[0] === d.c || !routeEnds(g.v)) return g?.v || '';
+  const t = g.v.replace(/\S+(?:\s*(?:→|->|➡️?|⇒|➝)\s*\S+)+/, '').replace(/\s+/g, ' ').trim();
+  return t || g.v;
+}
 const routeUrl = ([from, to], mode) => 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(from) +
   '&destination=' + encodeURIComponent(to) + '&travelmode=' + mode;
 function routeBtn(ends, car) {
@@ -2470,7 +2477,8 @@ function renderDay(d, idx, P) {
   const spanNote = (g) => {
     if (!g?.span || !g.v) return null;
     const all = parsePlan().days, a = all.find((x) => x.c === g.span[0]), b = all.find((x) => x.c === g.span[1]);
-    return a && b ? h('small', { class: 'muted span-note' }, ` ${md(a.date)}–${md(b.date)}・${g.span[1] - g.span[0] + 1} 天`) : null;
+    const n = g.span[1] - g.span[0] + 1, k = d.c - g.span[0] + 1;
+    return a && b ? h('small', { class: 'muted span-note' }, ` ${md(a.date)}–${md(b.date)}・${k > 1 ? `第 ${k} / ${n} 天` : `${n} 天`}`) : null;
   };
   const car = carSpan(d);
   // 交通格子沒寫箭頭、但這天區域是「A -> B」（換地方住）：用區域查路線；租車那幾天查開車路線
@@ -2487,7 +2495,7 @@ function renderDay(d, idx, P) {
         // 改了文字（例如剛寫上「租車」）：選單馬上出現或消失
         return h('li', { onchange: (e) => { if (e.target.tagName !== 'SELECT') daysBox.replaceChildren(...[carDaysEditor(g, P)].filter(Boolean)); } },
         g.v && !state.edit ? h('span', { class: 'tr-icon' }, /^[?？\s]+$/.test(g.v) ? '' : transportIcon(g.v)) : null,
-        field(g, { placeholder: i === 0 ? '例如：JR 快速 エアポート 新千歲→小樽' : car ? '例如：取車 新千歲機場 10:00・預約編號 ABC123' : '' }), spanNote(g),
+        field(g, { display: () => spanText(g, d), placeholder: i === 0 ? '例如：JR 快速 エアポート 新千歲→小樽' : car ? '例如：取車 新千歲機場 10:00・預約編號 ABC123' : '' }), spanNote(g),
         routeBtn(legEnds(g), driveFor(g.v, !!car)), state.edit ? daysBox : null);
       })),
       l.price && (l.price.v || state.edit) ? h('p', { class: 'muted' }, '交通費 NT$ ', field(l.price, { numeric: true, noLink: true }), l.price.span && l.price.v ? '（整段）' : null,
