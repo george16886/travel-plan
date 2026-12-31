@@ -166,6 +166,7 @@ function password_(old, v) {
  *        別人剛在上面加了一列、這支手機還沒更新時，列號會差一列，以前會寫到分類標題上把它蓋掉
  *  {op:'deleteRow', sheet, row, col, old}             刪除整列（col/old 用來確認刪的是同一筆）
  *  {op:'addSection', sheet:'記帳', name}              記帳新增分類，並更新各分類小計公式
+ *  {op:'sectionTotals', sheet:'記帳'}                  重新放各分類小計公式（補回被蓋掉的分類標題之後用）
  *  {op:'moveRow', sheet, row, col, old, startRow, endRow?, checkCols?, section?} 整列搬到另一個範圍（記帳改分類）
  *  {op:'setStay', sheet:'行程表', col, nights, r1, r2, label?, old?, del?} r1～r2 列從 col 起橫向合併 nights 欄（住幾晚、租車幾天；1 是取消合併）
  */
@@ -222,6 +223,11 @@ function applyOp_(sh, op) {
     write_(sh.getRange(at, 1), name);
     sectionTotals_(sh, lay.first, lay.people, lay.totalCol);
     return { ok: true, row: at };
+  }
+  if (op.op === 'sectionTotals') {
+    if (sh.getName() !== '記帳') return { ok: false, error: '只有記帳有分類小計' };
+    var lay2 = expenseLayout_(sh);
+    return { ok: true, rows: sectionTotals_(sh, lay2.first, lay2.people, lay2.totalCol) };
   }
   if (op.op === 'moveRow') {
     // 記帳改分類：把整列（值、連結、格式）搬到目標分類，再刪掉原本那列
